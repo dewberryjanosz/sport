@@ -9,8 +9,6 @@ SPORT is an open-source, GPU-accelerated package for computing the free oscillat
 - **Latest Version:** `v0.1.0`
 - **License:** GPL-3.0  
 
----
-
 ## Local installation
 SPORT can be installed locally with `pip` or [uv](https://docs.astral.sh/uv/).
 
@@ -32,8 +30,6 @@ SPORT can be installed locally with `pip` or [uv](https://docs.astral.sh/uv/).
 ## GPU support
 
 To enable GPU acceleration, pre-install JAX for your accelerator of choice (e.g., "jax[cuda13]" for NVIDIA GPUs; supported platforms and installation instructions are available [here.](https://docs.jax.dev/en/latest/installation.html#supported-platforms)).
-
----
 
 ## Getting Started
 
@@ -97,8 +93,6 @@ The `examples` directory includes scripts that demonstrate intended use patterns
 ## Citation
 
 The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please reference this reposository and cite the arXiv pre-print.
-
----
 
 ## Contact
 
