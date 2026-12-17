@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "sport"
 version = "0.1.0"
-description = "GPU-accelerated, non-perturbative calculations of normal modes and driven waves in rapid rotators"
+description = "A package for computing the normal modes and driven waves of rapidly rotating stars and fluid planets"
 readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]

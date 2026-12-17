@@ -1,7 +1,5 @@
 # Stellar and Planetary Oscillations including Rotation and Tides (SPORT)
 
-A package for computing the normal modes and driven waves of rapidly rotating stars and fluid planets
-
 ## Introduction
 SPORT is an open-source, GPU-accelerated package for computing the free oscillation modes and externally driven waves of rapidly rotating, centrifugally flattened planets and stars.
 
@@ -92,7 +90,7 @@ The `examples` directory includes scripts that demonstrate intended use patterns
 
 ## Citation
 
-The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please reference this reposository and cite the arXiv pre-print.
+The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please reference this repository and cite the arXiv pre-print.
 
 ## Contact
 
