@@ -4,29 +4,20 @@
 SPORT is an open-source, GPU-accelerated package for computing the free oscillation modes and externally driven waves of rapidly rotating, centrifugally flattened planets and stars.
 
 - **Status:** Active Development
-- **Latest Version:** `v0.1.0`
+- **Latest Version:** `v0.1.1`
 - **License:** GPL-3.0  
 
-## Local installation
-SPORT can be installed locally with `pip` or [uv](https://docs.astral.sh/uv/).
-
-1. **Ensure that pip or uv is installed:**
-    uv installation instructions can be found [here.](https://docs.astral.sh/uv/getting-started/installation/)
-
-2. **Clone the respository:**
-    ```
-    git clone git@github.com:dewberryjanosz/sport
-    cd sport
-    ```
-
-3. **Install**
-    Local installation with pip should simply require
-    ```
-    pip install .
-    ```
-
-## GPU support
-
+## Installation
+SPORT is pip installable:
+```
+pip install sport
+```
+Alternatively, clone and install locally for more recent updates:
+```
+git clone git@github.com:dewberryjanosz/sport
+cd sport
+pip install .
+```
 To enable GPU acceleration, pre-install JAX for your accelerator of choice (e.g., "jax[cuda13]" for NVIDIA GPUs; supported platforms and installation instructions are available [here.](https://docs.jax.dev/en/latest/installation.html#supported-platforms)).
 
 ## Getting Started
