@@ -81,20 +81,7 @@ The `examples` directory includes scripts that demonstrate intended use patterns
 
 ## Citation
 
-The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please cite this repository and the arXiv pre-print.
-
-```
-@software{dewberryjanosz_2026_25312174,
-  author       = {dewberryjanosz},
-  title        = {dewberryjanosz/sport: Initial public release},
-  month        = dec,
-  year         = 2026,
-  publisher    = {Zenodo},
-  version      = {v0.1.0},
-  doi          = {10.5281/zenodo.25312174},
-  url          = {https://doi.org/10.5281/zenodo.25312174},
-}
-```
+The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please cite this repository and/or the arXiv pre-print.
 
 ## Contact
 
