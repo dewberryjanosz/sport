@@ -1,6 +1,6 @@
 # Stellar and Planetary Oscillations including Rotation and Tides (SPORT)
 
-A code to calculate oscillation modes for rapidly rotating stars and fluid planets
+A package for computing the normal modes and driven waves of rapidly rotating stars and fluid planets
 
 ## Introduction
 SPORT is an open-source, GPU-accelerated package for computing the free oscillation modes and externally driven waves of rapidly rotating, centrifugally flattened planets and stars.
@@ -11,8 +11,8 @@ SPORT is an open-source, GPU-accelerated package for computing the free oscillat
 
 ---
 
-## Installation
-Until its release, SPORT can be installed locally with `pip` or [uv](https://docs.astral.sh/uv/).
+## Local installation
+SPORT can be installed locally with `pip` or [uv](https://docs.astral.sh/uv/).
 
 1. **Ensure that pip or uv is installed:**
     uv installation instructions can be found [here.](https://docs.astral.sh/uv/getting-started/installation/)
@@ -93,6 +93,10 @@ orb.plot_mode(
 ```
 
 The `examples` directory includes scripts that demonstrate intended use patterns for SPORT, and produce the figures included in the code release paper (which itself is provided in the `paper` directory).
+
+## Citation
+
+The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please reference this reposository and cite the arXiv pre-print.
 
 ---
 
