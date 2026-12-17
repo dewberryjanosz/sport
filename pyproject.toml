@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sport"
+version = "0.1.0"
+description = "GPU-accelerated, non-perturbative calculations of normal modes and driven waves in rapid rotators"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Janosz Dewberry", email = "jdewberry@umass.edu"}
+]
+requires-python = ">=3.13"
+dependencies = [
+    "numpy",
+    "matplotlib",
+    "scipy",
+    "h5py",
+    "jax",
+]
+classifiers = ["Private :: Do Not Upload"]
+
+[tool.uv]
+exclude-newer = "7 days"
+
+[project.urls]
+Homepage = "https://github.com/dewberryjanosz/sport"
+Source = "https://github.com/dewberryjanosz/sport"
+Issues = "https://github.com/dewberryjanosz/sport/issues"
