@@ -77,11 +77,11 @@ orb.plot_mode(
 
 ```
 
-The `examples` directory includes scripts that demonstrate intended use patterns for SPORT, and produce the figures included in the code release paper (which itself is provided in the `paper` directory).
+The `examples` directory includes scripts that demonstrate intended use patterns for SPORT, and produce the figures included in the code [release paper](https://arxiv.org/abs/2612.27218).
 
 ## Citation
 
-The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please cite this repository and/or the arXiv pre-print.
+The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please cite this repository and/or the [arXiv pre-print](https://arxiv.org/abs/2612.27218).
 
 ## Contact
 

@@ -24,3 +24,32 @@ version: 0.1.1
 doi: 10.5281/zenodo.25312173.
 date-released: 2026-12-16
 url: "https://github.com/dewberryjanosz/sport"
+preferred-citation:
+  type: article
+  authors:
+  - family-names: "Dewberry"
+    given-names: "Janosz"
+    orcid: "https://orcid.org/0000-0001-9420-5194"
+  - family-names: "Mankovich"
+    given-names: "Christopher"
+    orcid: "https://orcid.org/0000-0002-4940-9929"
+  - family-names: "Zhang"
+    given-names: "Guangyi"
+    orcid: "https://orcid.org/0009-0001-3587-0378"
+  - family-names: "Su"
+    given-names: "Yubo"
+    orcid: "https://orcid.org/0000-0001-8283-3425"
+  - family-names: "Wu"
+    given-names: "Samantha"
+    orcid: "https://orcid.org/0000-0003-2872-5153"
+  - family-names: "de los Reyes"
+    given-names: "Mithi Alexa"
+    orcid: "https://orcid.org/0000-0002-4739-046X"
+  doi: "10.48550/arXiv.2612.27218"
+  journal: "arXiv"
+  month: 12
+  start: 1
+  end: 28 
+  title: "Stellar and Planetary Oscillations including Rotation and Tides (SPORT): GPU-accelerated, non-perturbative calculations of normal modes and driven waves in rapid rotators"
+  volume: 2612.27218
+  year: 2026
