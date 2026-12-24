@@ -48,6 +48,7 @@ import numpy as np
 import warnings
 from jax import jit,vmap,ShapeDtypeStruct,pure_callback,devices
 from jax.lax import cond,scan,select
+from jax.lax.linalg import svd,SvdAlgorithm
 from jax.tree_util import register_pytree_node_class
 from jax.random import PRNGKey,normal
 from jax.scipy.linalg import solve_triangular
@@ -284,7 +285,7 @@ def _scan_wght_body(carry):
 
     # changing a mask dynamically between loops is incompatible with jit,
     # so here the entries in res that have already been added are just
-    # zeroed out; the remaining out of bounds entries in ji have no effect
+    # zeroed out; the remaining out of bounds entries in jn have no effect
     jn = ii[jnp.argmax(abs(res.at[jj].set(0)))]
 
     zj = zj.at[itr].set(zz[jn])
@@ -307,10 +308,7 @@ def _scan_wght_body(carry):
     # _compute_wj uses a direct SVD that is reliable but slow (it
     # sure would be nice if JAX supported subset_by_index on CPU and
     # GPU, as well as TPU...). Inverse power iteration can be faster
-    # (particularly for larger values of itmax), and only a few iterations
-    # in each loop still seems to produce rapid convergence (perhaps this
-    # is in keeping with the success of the sub-"optimal", greedy approach
-    # of the AAA algorithm?)
+    # (particularly for larger values of itmax), but is less reliable 
     wj = select(
         jnp.all(AA==0),
         wj.at[itr].set(1.),
@@ -325,11 +323,17 @@ def _scan_wght_body(carry):
 
 def _compute_wj(A):
 
-    # performing a QR decomp first reduces runtime by factor of a few
-    _,R = jnp.linalg.qr(A,mode='reduced')
-    _,s,V = jnp.linalg.svd(R,full_matrices=False,compute_uv=True)
+    # default jnp.linalg.svd can fail on CPU backend from ill-conditioned A
+    _,s,V = svd(A,full_matrices=False,compute_uv=True,algorithm=SvdAlgorithm.QR)
+    
+    # apply any row/column masks in A to s and V (necessary for algorithm=QR) 
+    rmask = jnp.any(A!=0,axis=1)
+    cmask = jnp.any(A!=0,axis=0)
+    V = jnp.where(cmask[None,:],V,0.)
+    rank = jnp.minimum(jnp.sum(rmask),jnp.sum(cmask))
+    s = jnp.where(jnp.arange(s.shape[0])<rank,s,0.)
 
-    # let the jnp.where contortions commence:
+    # let the jnp.where contortions commence. 
     smin= jnp.amin(jnp.where(s==0,jnp.inf,s))
     sfilter = jnp.where(s==smin,1,0)
     Nm = jnp.sum(sfilter)
@@ -452,7 +456,7 @@ def _cleanup(zj,wj,fj,zz,ff,ii,jj,jdx,tol=1e-13,itmax=100):
             jdx = jdx.at[bad_jdx_loc].set(0)
 
             # (corresponding rows from zz/ff should already be excluded by ii,
-            # since they were added during the initial weight calculation
+            # since they were added during the initial weight calculation)
             rows = jnp.where(ii<zz.size,1,0)
             cols = jnp.where(jj<zz.size,1,0)
             CC = rows[:,None] * cols[None,:] \

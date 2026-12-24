@@ -746,6 +746,14 @@ def check_orb(orb,err,**kwargs):
 
     if jnp.amax(jnp.abs(orb.mapi.rrt))>1.:
         raise ValueError('bad surface radius derivatives detected')
+    
+    if orb.bprx is not None:
+        if jnp.any(orb.bprx.wj[:,-1]!=0):
+            raise ValueError('baroprox weights did not converge (increase bprx_itmax)')
+
+    if orb.oprx is not None:
+        if jnp.any(orb.oprx.wj[:,-1]!=0):
+            raise ValueError('omprox weights did not converge (increase oprx_itmax)')
 
 #############################################################################
 ############################################################## ORB generators
