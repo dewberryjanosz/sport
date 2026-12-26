@@ -28,4 +28,4 @@ from .lmeshes import wave_lbasis,wave_lbasis_evals,build_lmesh
 from .aaa import build_aaa,build_aaa_np,aaa_wghts_np
 from .tides import compute_tides
 from .eigen import compute_modes,compute_modes_scipy,mode_map
-from .orbs import osc_rot_body,polytropic_orb,barotropic_orb,transfer_orb
+from .orbs import osc_rot_body,polytropic_orb,barotropic_orb,transfer_orb,transfer_orb_np

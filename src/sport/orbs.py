@@ -359,18 +359,25 @@ class ORB:
         if rigid:
             # for rigid rotators, frequencies are computed in the rotating frame
             if iframe_interval is None:
-                assert rframe_interval is not None,'sg_interval or om_interval required'
-                itrvl = rframe_interval
+                assert rframe_interval is not None, \
+                    'rframe_interval or iframe_interval required'
+                itrvl = tuple(float(f) for f in rframe_interval)
             else:
-                itrvl = (sg - mm*self.eqm.Om[0,0,0] for sg in iframe_interval)
+                if Om is not None and bool(jnp.all(self.eqm.Om==0)):
+                    Om_frame = float(Om)
+                else:
+                    Om_frame = float(self.eqm.Om[0,0,0])
+                itrvl = tuple(float(sg) - mm*Om_frame for sg in iframe_interval)
             frame = 'rotating'
         else:
             # for differential rotators, inertial frame is the only option
             if iframe_interval is None:
                 raise ValueError('iframe_interval required for differential rotators')
-            itrvl = iframe_interval
+            itrvl = tuple(float(f) for f in iframe_interval)
             frame = 'inertial'
+
         assert len(itrvl)==2,'expected length 2 tuple for frequency interval'
+
         if verbose:
             msg = 'identifying ' + frame \
                  + f' frame frequencies between {itrvl[0]:.4f} and {itrvl[1]:4f}'
@@ -385,7 +392,7 @@ class ORB:
         if ftol is None: ftol = (itrvl[1] - itrvl[0])/100
 
         return mode_map(interval=itrvl,zm=self.zmi,xm=self.zmx,
-            imap=self.mapi,xmap=self.mapx,eqm=self.eqm,lm=lmm,jj=jj,jt=jt,
+            imap=imap,xmap=self.mapx,eqm=self.eqm,lm=lmm,jj=jj,jt=jt,
             Om=Om,gm=gm,mus=mus,mub=mub,ftol=ftol,**kwargs,
         )
 
@@ -749,11 +756,16 @@ def check_orb(orb,err,**kwargs):
     
     if orb.bprx is not None:
         if jnp.any(orb.bprx.wj[:,-1]!=0):
-            raise ValueError('baroprox weights did not converge (increase bprx_itmax)')
+            raise ValueError(
+                'baroprox weights did not converge (increase bprx_itmax' \
+                'or decrease bprx_rtol and bprx_ctol',
+            )
 
     if orb.oprx is not None:
         if jnp.any(orb.oprx.wj[:,-1]!=0):
-            raise ValueError('omprox weights did not converge (increase oprx_itmax)')
+            raise ValueError(
+                'omprox weights did not converge (increase oprx_itmax)'
+            )
 
 #############################################################################
 ############################################################## ORB generators
@@ -818,7 +830,9 @@ def barotropic_orb(
     interfaces: Union[jax.Array,None]=None,
     lidx: Union[jax.Array,None]=None,
     zbasis: str='cardinal',
-    bprx_itmax: int=20,
+    bprx_itmax: int=10,
+    bprx_rtol: float=1e-10,
+    bprx_ctol: float=1e-10,
     oprx_itmax: int=10,
     **kwargs,
 ) -> ORB:
@@ -840,13 +854,15 @@ def barotropic_orb(
         abs(Om0-Om0[0,0])<1e-13,Om0[0,0] * jnp.ones_like(rm.zz),Om0,
     )
 
-    bprx = baroprox(rm,rh0,pp0,G10,gm0,Ns,itmax=bprx_itmax)
+    bprx = baroprox(
+        rm,rh0,pp0,G10,gm0,Ns,rtol=bprx_rtol,ctol=bprx_ctol,itmax=bprx_itmax,
+    )
     oprx = omprox(rm,Om0,itmax=oprx_itmax)
 
     lm0 = build_lmesh(Nm=Nm,mm=0,mg=0)
     if lidx is None: lidx = jnp.arange(0,Nm,2)
 
-    zmi, zmx, lm0, mapi, mapx, eqm, bprx, oprx, *_ = baroflatten(
+    zmi, zmx, lm0, mapi, mapx, eqm, bprx, oprx, err, *_ = baroflatten(
         Ns=Ns,Nz=Nz,rm=rm,lm=lm0,bp=bprx,op=oprx,
         Om_dyn=True,lidx=lidx,intr=jnp.arange(Ns),
         zbasis=zbasis,**kwargs,
@@ -891,7 +907,7 @@ def transfer_orb(
     rr0: Union[jax.Array,np.ndarray],
     rh0: Union[jax.Array,np.ndarray],
     pp0: Union[jax.Array,np.ndarray],
-    Gm0: Union[jax.Array,np.ndarray],
+    G10: Union[jax.Array,np.ndarray],
     gm0: Union[jax.Array,np.ndarray],
     Om0: Union[jax.Array,np.ndarray,float],
     NN0: Union[jax.Array,None]=None,
@@ -900,7 +916,7 @@ def transfer_orb(
 ):
     if lm0 is None: lm0 = build_lmesh(Nm=Nm,mm=0,mg=0)
     zmi,zmx,lm0,mapi,mapx,eqm,oprx = barotransfer(
-        Ns,Nz,lm0,rr0,Om0,rh0,pp0,Gm0,gm0,NN0,**kwargs,
+        Ns,Nz,lm0,rr0,Om0,rh0,pp0,G10,gm0,NN0,zbasis=zbasis,**kwargs,
     )
     return ORB(
         zmi,zmx,lm0,mapi,mapx,eqm,None,oprx,

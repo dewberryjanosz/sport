@@ -20,6 +20,7 @@ from jax import vmap,lax,jit,Array,ShapeDtypeStruct,pure_callback
 from jax.random import key,uniform
 from jax.tree_util import Partial,register_pytree_node_class
 from typing import Union,Callable
+from functools import partial
 from scipy.sparse.linalg import LinearOperator,eigs
 from sport.coordinates import sphMap
 from sport.equilibria import axiEqm
@@ -92,9 +93,9 @@ def compute_modes(
             ShapeDtypeStruct(shape=(Ntot,Nk+1),dtype=jnp.complex128),
         )
         ww,xx = pure_callback(
-            eigs_wrapper,shapes,
-            Nk+1,Ntot,cfh,cfx,sg_srch,zm,xm,imap,xmap,eqm,
-            lm,jj,jt,gm,mus,mub,iMg,luMg,Rg,
+            partial(eigs_wrapper,Nk+1,Ntot),shapes,
+            cfh,cfx,sg_srch,zm,xm,imap,xmap,eqm,
+            lm,jj,jt,Om,gm,mus,mub,iMg,luMg,Rg,
             vmap_method="sequential",
         )
         res = jnp.zeros_like(ww)
@@ -189,18 +190,19 @@ def eigx(
     return eigen_vals[:Nk+1],eigen_vecs[:,:Nk+1],res[:Nk+1]
 
 def eigs_wrapper(nsrch,Ntot,
-    cfh,cfx,sg,zm,xm,imap,xmap,eqm,lm,jj,jt,gm,mus,mub,iMg,luMg,Rg,
+    cfh,cfx,sg,zm,xm,imap,xmap,eqm,lm,jj,jt,Om,gm,mus,mub,iMg,luMg,Rg,
 ):
     def jmv(xo):
         xn = jit_lwave_matvec(
-            jnp.array(xo),cfh=cfh,cfx=cfx,sg=sg_srch,zm=zm,xm=xm,
+            jnp.array(xo),cfh=cfh,cfx=cfx,sg=sg,zm=zm,xm=xm,
             imap=imap,xmap=xmap,eqm=eqm,lm=lm,jj=jj,jt=jt,
-            gm=gm,mus=mus,mub=mub,iMg=iMg,luMg=luMg,Rg=Rg,
+            Om=Om,gm=gm,mus=mus,mub=mub,iMg=iMg,luMg=luMg,Rg=Rg,
         )
         return np.asarray(xn.block_until_ready())
 
     DD = LinearOperator(matvec=jmv,shape=(Ntot,Ntot))
-    return eigs(DD,k=nsrch,which='LM',sigma=None,v0=None)
+    ww,xx = eigs(DD,k=int(nsrch),which='LM',sigma=None,v0=None)
+    return ww.astype(np.complex128),xx.astype(np.complex128)
 
 ###############################################################################
 ##################################################### AAA eigenvalue estimation
@@ -294,7 +296,7 @@ def mode_map(
                 uu=uu,vv=vv,u_seed=None,v_seed=None,
                 method=scr_method,rtol=rtol,ctol=ctol,Nf=Nf,
             )
-            pol = np.asarray(pol.block_until_ready()),
+            pol = np.asarray(pol.block_until_ready())
             cov = np.asarray(cov.block_until_ready())
             return pol,cov
 
@@ -319,7 +321,7 @@ def eigpoles(sglim,zm,xm,imap,xmap,eqm,lm,jj,jt,
     sgs = jnp.linspace(sglim[0],sglim[1],Nf)
 
     u,v,uFv = scresolve(
-        zm,xm,imap,xmap,eqm,lm,jj,jt,Om,gm,mus,mub,Ag,Bg,Cg,Lg,Ug,Xg,
+        sgs,zm,xm,imap,xmap,eqm,lm,jj,jt,Om,gm,mus,mub,Ag,Bg,Cg,Lg,Ug,Xg,
         uu,vv,u_seed,v_seed,method=method,
     )
 
@@ -366,7 +368,8 @@ def scresolve(
     if vv is None: vv = uniform(key(v_seed),NN,minval=-1.,maxval=1.)
 
     sgs,cfg,cfx = wave_vdsolve(
-        sgs,vv,zm,xm,imap,xmap,eqm,lm,jj,jt,Om,gm,mus,mub,Ag,Bg,Cg,Xg,method,
+        sgs,vv,zm,xm,imap,xmap,eqm,lm,jj,jt,Om,gm,mus,mub,
+        Ag=Ag,Bg=Bg,Cg=Cg,Lg=Lg,Ug=Ug,Xg=Xg,method=method,
     )
     Fiv = cfg.reshape((sgs.size,zm.Ns*len(jj)*zm.Nz*5)).T
     return uu,vv,jnp.conj(uu) @ Fiv

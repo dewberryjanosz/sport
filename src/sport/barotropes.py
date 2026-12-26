@@ -547,6 +547,7 @@ def barotransfer(
     omaaa_itmax: int=10,
     bpaaa_itmax: int=50,
     hlmax: int=24,
+    nsrf: Union[int,float,None]=None,
 ):
     '''
     Jittable but sub-par transfer from external models
@@ -598,13 +599,16 @@ def barotransfer(
     )
 
     # TODO: update to permit non-barotropic Omega
-    Om1 = finterp(rr0,Om0,zm.zz)
-    Om1 = select(
-        jnp.abs(Om1-Om1[0,0])<1e-13,Om1[0,0] * jnp.ones_like(zm.zz),Om1,
+    Om0 = Om0 * jnp.ones_like(rr0[:,lm.Nm])
+    Om0 = finterp(rr0[:,lm.Nm],Om0,zm.zz)
+    Om0 = select(
+        abs(Om0-Om0[0,0])<1e-13,Om0[0,0] * jnp.ones_like(zm.zz),Om0,
     )
-    op = omprox(rm=zm,Om1d=Om1,itmax=omaaa_itmax)
+    op = omprox(rm=zm,Om1d=Om0,itmax=omaaa_itmax)
 
-    eqm = eqm_from_rhoP(rho,pp,Gm1,gm,zm,xm,lm,imap,xmap,op,hlmax,'vmap')
+    eqm = eqm_from_rhoP(
+        rho,pp,Gm1,gm,zm,xm,lm,imap,xmap,op,hlmax,nsrf=nsrf,method='vmap',
+    )
     return zm, xm, lm, imap, xmap, eqm, op
 
 def discts_idx(ff,rr,thresh=1e1):
