@@ -122,7 +122,7 @@ def nu_from_mu(zm,eqm,mu):
     return jnp.where(eqm.rho==0,0,mu/eqm.rho)
 
 def dmurh(zm,eqm,mu):
-    dmu = jnp.einsum('ij,aj->ai',zm.d1,mu)
+    dmu = jnp.einsum('ij,...j->...i',zm.d1,mu)
     dmu = jnp.where(jnp.abs(dmu)<1e-11,0,dmu)
     dmurh = jnp.where(eqm.rho==0,0,dmu/eqm.rho)
     return dmurh

@@ -234,17 +234,17 @@ def _local_BC_flags(zm,eqm,mus,mub):
     srf = (zm.zz[-1]==1.)
 
     srf_rhp = jnp.logical_and(srf,
-        jnp.logical_and(jnp.all(eqm.rho[:,-1]>0),jnp.all(eqm.pp[:,-1]>0)),
+        jnp.logical_and(jnp.all(eqm.rho[...,-1]>0),jnp.all(eqm.pp[...,-1]>0)),
     )
 
     shBC = (mus is not None)
     if shBC:
-        srf_mus = jnp.logical_and(srf,jnp.any(mus[:,-1]>0))
+        srf_mus = jnp.logical_and(srf,jnp.any(mus[...,-1]>0))
     else:
         srf_mus = False
 
     if mub is not None:
-        srf_mub = jnp.logical_and(srf,jnp.any(mub[:,-1]>0))
+        srf_mub = jnp.logical_and(srf,jnp.any(mub[...,-1]>0))
     else:
         srf_mub = False
 
@@ -253,51 +253,49 @@ def _local_BC_flags(zm,eqm,mus,mub):
 
 def _sph_mats(zm,eqm,lm,jj,jt,Om,gm,mus,mub):
 
-    # TODO: replace this global init of (tri-)diagonal blocks w/local funcs for
-    # single ells (which can then be vmapped or scanned over)
+    # equatorial profiles (no projection needed)
+    eqm_eq = tree_map(lambda x: x[lm.Nm],eqm)
+    mus_eq = mus if mus is None else mus[lm.Nm]
+    mub_eq = mub if mub is None else mub[lm.Nm]
+    
+    A,B,C,L,U = vmap(_sph_matsl,(*[None]*3,0,0,*[None]*4))(
+        zm,eqm_eq,lm.mm,lm.ll[jj],lm.ll[jt],Om,gm,mus_eq,mub_eq,
+    )
+    if L is not None: L = L[1:]
+    if U is not None: U = U[:-1]
+    return A,B,C,L,U
+
+def _sph_matsl(zm,eqm,mm,ll,lt,Om,gm,mus,mub):
 
     # convenience:
-    N,Nm = zm.Nz,lm.Nm
-    ll = lm.ll[jj]
-    lt = lm.ll[jt]
+    N = zm.Nz
     lp1= ll*(ll+1)
     lt1= lt*(lt+1)
-    ul = jnp.ones_like(ll)
-    Nl = len(ll)
-    rinv = jnp.where(zm.zz==0,0,1./zm.zz)
+    rinv= jnp.where(zm.zz==0,0,1./zm.zz)
     ri2 = rinv*rinv
-    rr2= zm.zz**2
+    rr2 = zm.zz**2
 
     # boolean flags for selecting boundary conditions
     r0,abv_r0,blw_srf,srf,srf_rhp,shBC,srf_stress = _local_BC_flags(zm,eqm,mus,mub)
 
-    # equatorial profiles (no projection needed):
-    Gr = eqm.ggz[lm.Nm] # r_zeta -> 1 for non-rotating
-    cA2= eqm.cA2[lm.Nm]
-    Ar = eqm.AAz[lm.Nm]
-    rho= eqm.rho[lm.Nm]
-    drh= eqm.drh[lm.Nm]
-    Gm1= eqm.Gm1[lm.Nm]
-    pp = eqm.pp[ lm.Nm]
-
     # matrix diagonal blocks (one for each ell):
-    A = krij(0,0,zm.d0)[None,:,:] * ul[:,None,None] \
-      + krij(1,1,zm.d0*zm.zz[:,None]) * jnp.where(ll==0,1.,lp1)[:,None,None] \
-      + krij(2,2,zm.d0*zm.zz[:,None]) * jnp.where(lt==0,1.,lt1)[:,None,None]
+    A = krij(0,0,zm.d0) \
+      + krij(1,1,zm.d0*zm.zz[:,None]) * select(ll==0,1,lp1) \
+      + krij(2,2,zm.d0*zm.zz[:,None]) * select(lt==0,1,lt1)
 
-    C = krij(0,0,zm.d1 @ zm.g2M(Gr))[None,:,:] \
-       +krij(0,3,zm.d1 @ zm.g2M(cA2)-Ar[:,None]*zm.d0)[None,:,:] \
-       -krij(0,4,zm.d1)[None,:,:] \
-       +krij(1,0,Gr[:,None]*zm.d0)[None,:,:]*lp1[:,None,None] \
-       +krij(1,3,cA2[:,None]*zm.d0)[None,:,:]*lp1[:,None,None] \
-       -krij(1,4,zm.d0)[None,:,:]*lp1[:,None,None] \
-       +krij(3,0,zm.d1 + 2*rinv[:,None]*zm.d0)[None,:,:] \
-       -krij(3,1,rinv[:,None]*zm.d0)[None,:,:] * lp1[:,None,None] \
-       -krij(3,3,zm.d0)[None,:,:] \
-       +krij(4,0,4*jnp.pi*(rr2*drh)[:,None]*zm.d0)[None,:,:] \
-       +krij(4,3,4*jnp.pi*(rr2*rho)[:,None]*zm.d0)[None,:,:] \
-       +krij(4,4,rr2[:,None]*zm.d2 + 2*zm.zz[:,None]*zm.d1)[None,:,:] \
-       -krij(4,4,zm.d0)[None,:,:] * lp1[:,None,None]
+    C = krij(0,0,zm.d1 @ zm.g2M(eqm.ggz)) \
+       +krij(0,3,zm.d1 @ zm.g2M(eqm.cA2)-eqm.AAz[:,None]*zm.d0) \
+       -krij(0,4,zm.d1) \
+       +krij(1,0,eqm.ggz[:,None] *zm.d0) * lp1 \
+       +krij(1,3,eqm.cA2[:,None]*zm.d0) * lp1 \
+       -krij(1,4,zm.d0) * lp1 \
+       +krij(3,0,zm.d1 + 2*rinv[:,None]*zm.d0) \
+       -krij(3,1,rinv[:,None]*zm.d0) * lp1 \
+       -krij(3,3,zm.d0) \
+       +krij(4,0,4*jnp.pi*(rr2*eqm.drh)[:,None]*zm.d0) \
+       +krij(4,3,4*jnp.pi*(rr2*eqm.rho)[:,None]*zm.d0) \
+       +krij(4,4,rr2[:,None]*zm.d2 + 2*zm.zz[:,None]*zm.d1) \
+       -krij(4,4,zm.d0) * lp1
 
     # viscous modification
     if (mus is not None) or (mub is not None):
@@ -310,41 +308,37 @@ def _sph_mats(zm,eqm,lm,jj,jt,Om,gm,mus,mub):
         elif (mus is not None) and (mub is not None):
             muc = mub - 2.*mus/3.
 
-        nus = nu_from_mu(zm,eqm,mus)[Nm]
-        nuc = nu_from_mu(zm,eqm,muc)[Nm]
-        dmrs= dmurh(zm,eqm,mus)[Nm]
-        dmrc= dmurh(zm,eqm,muc)[Nm]
-        mus,mub,muc = mus[Nm],mub[Nm],muc[Nm]
+        nus = nu_from_mu(zm,eqm,mus)
+        nuc = nu_from_mu(zm,eqm,muc)
+        dmrs= dmurh(zm,eqm,mus)
+        dmrc= dmurh(zm,eqm,muc)
 
         ftr = krij(0,0,
                 nus[:,None]*zm.d2 \
                 + 2.*(nus*rinv + dmrs)[:,None]*zm.d1 \
                 - 2.*(nus*ri2)[:,None]*zm.d0
-            )[None,:,:] \
-            - lp1[:,None,None]*krij(0,0,(nus*ri2)[:,None]*zm.d0)[None,:,:] \
-            + lp1[:,None,None]*krij(0,1,2.*(nus*ri2)[:,None]*zm.d0)[None,:,:] \
-            + krij(0,3,
-                (nus + nuc)[:,None]*zm.d1 \
-                + dmrc[:,None]*zm.d0
-            )[None,:,:]
+            ) \
+            - lp1*krij(0,0,(nus*ri2)[:,None]*zm.d0) \
+            + lp1*krij(0,1,2.*(nus*ri2)[:,None]*zm.d0) \
+            + krij(0,3,(nus + nuc)[:,None]*zm.d1 + dmrc[:,None]*zm.d0)
 
-        fts = lp1[:,None,None]*krij(1,0,(nus*2.*rinv + dmrs)[:,None]*zm.d0)[None,:,:] \
-            + lp1[:,None,None]*krij(1,1,
+        fts = lp1 * krij(1,0,(nus*2.*rinv + dmrs)[:,None]*zm.d0) \
+            + lp1 * krij(1,1,
                 (nus*zm.zz)[:,None]*zm.d2 \
                 + 2.*nus[:,None]*zm.d1 \
                 + (zm.zz*dmrs)[:,None]*zm.d1 \
                 - dmrs[:,None]*zm.d0
-            )[None,:,:] \
-            - (lp1**2)[:,None,None]*krij(1,1,(nus*rinv)[:,None]*zm.d0)[None,:,:] \
-            + lp1[:,None,None]*krij(1,3,(nus + nuc)[:,None]*zm.d0)[None,:,:]
+            ) \
+            - lp1**2 * krij(1,1,(nus*rinv)[:,None]*zm.d0) \
+            + lp1 * krij(1,3,(nus + nuc)[:,None]*zm.d0)
 
-        ftt = lt1[:,None,None]*krij(2,2,
+        ftt = lt1 * krij(2,2,
                 (nus*zm.zz)[:,None]*zm.d2 \
                 + 2.*nus[:,None]*zm.d1 \
                 + (zm.zz*dmrs)[:,None]*zm.d1
                 - dmrs[:,None]*zm.d0
-            )[None,:,:] \
-            - (lt1**2)[:,None,None]*krij(2,2,(nus*rinv)[:,None]*zm.d0)[None,:,:]
+            ) \
+            - lt1**2 * krij(2,2,(nus*rinv)[:,None]*zm.d0)
 
         B = -1.j*(ftr + fts + ftt)
 
@@ -360,215 +354,200 @@ def _sph_mats(zm,eqm,lm,jj,jt,Om,gm,mus,mub):
         BD = jnp.zeros_like(B)
     else:
         BL,BD,BU = _rig_sph_coriolis(
-            zm,Om,lm,jj,jt,r0,abv_r0,blw_srf,srf_rhp,srf_stress,shBC,
+            zm,Om,mm,ll,lt,r0,abv_r0,blw_srf,srf_rhp,srf_stress,shBC,
         )
     B = B + BD
 
     # local inner Dirichlet BC on a_n for r>0
-    adbc = krij(0,0,zm.d0)[None,:,:] * ul[:,None,None]
-    A = select(r0,A,A.at[:,0].set(0))
-    B = select(r0,B,B.at[:,0].set(0))
-    C = select(r0,C,C.at[:,0].set(adbc[:,0]))
+    adbc = krij(0,0,zm.d0)
+    A = select(r0,A,A.at[0].set(0))
+    B = select(r0,B,B.at[0].set(0))
+    C = select(r0,C,C.at[0].set(adbc[0]))
 
     # local outer Dirichlet BC on displacement if zout<1
-    A = select(blw_srf,A.at[:,N-1].set(0),A)
-    B = select(blw_srf,B.at[:,N-1].set(0),B)
-    C = select(blw_srf,C.at[:,N-1].set(adbc[:,N-1]),C)
+    A = select(blw_srf,A.at[N-1].set(0),A)
+    B = select(blw_srf,B.at[N-1].set(0),B)
+    C = select(blw_srf,C.at[N-1].set(adbc[N-1]),C)
 
     # at surface, impose vanishing div xi if finite rho_surf,p_surf!=0,
     # (equiv to vanishing Lagrangian pressure perturbation in that case)
-    Ddbc = krij(0,3,(pp*Gm1)[:,None]*zm.d0)[None,:,:] * ul[:,None,None]
-    A = select(srf_rhp,A.at[:,N-1].set(0),A)
-    B = select(srf_rhp,B.at[:,N-1].set(0),B)
-    C = select(srf_rhp,C.at[:,N-1].set(Ddbc[:,N-1]),C)
+    Ddbc = krij(0,3,(eqm.pp*eqm.Gm1)[:,None]*zm.d0)
+    A = select(srf_rhp,A.at[N-1].set(0),A)
+    B = select(srf_rhp,B.at[N-1].set(0),B)
+    C = select(srf_rhp,C.at[N-1].set(Ddbc[N-1]),C)
 
     # b_0=0 at r==0 (zeroed out by factor of r in EoM)
-    b0bc = krij(1,1,zm.d0)[None,:,:]*jnp.where(ll==0,1.,0)[:,None,None]
-    C = select(r0,C.at[:,N].add(b0bc[:,N]),C)
+    b0bc = krij(1,1,zm.d0)*select(ll==0,1.,0.)
+    C = select(r0,C.at[:,N].add(b0bc[N]),C)
 
     # c_n=0 at r=0 for inviscid
-    cdbc = krij(2,2,zm.d0)[None,:,:]*ul[:,None,None]
-    A = select(r0,A.at[:,2*N].set(0),A)
-    B = select(r0,B.at[:,2*N].set(0),B)
-    C = select(r0,C.at[:,2*N].set(cdbc[:,2*N]),C)
+    cdbc = krij(2,2,zm.d0)
+    A = select(r0,A.at[2*N].set(0),A)
+    B = select(r0,B.at[2*N].set(0),B)
+    C = select(r0,C.at[2*N].set(cdbc[2*N]),C)
 
     # global regularity condition a_l=b_l*l at rin==0
-    rgbc = krij(3,0,zm.d0)[None,:,:] * ul[:,None,None] \
-         - krij(3,1,zm.d0)[None,:,:] * ll[:,None,None]
-    A = select(r0,A.at[:,3*N].set(0),A)
-    C = select(r0,C.at[:,3*N].set(rgbc[:,3*N]),C)
+    rgbc = krij(3,0,zm.d0) - krij(3,1,zm.d0) * ll
+    A = select(r0,A.at[3*N].set(0),A)
+    C = select(r0,C.at[3*N].set(rgbc[3*N]),C)
 
     # local inner Dirichlet BC/global interior regularity on potential:
     pdbc= krij(4,4,zm.d0)
-    A = A.at[:,4*N].set(0)
-    C = C.at[:,4*N].set(pdbc[:,4*N])
-    C = select(jnp.logical_and(r0,ll[0]==0),
-        C.at[0,4*N].set(krij(4,4,zm.d1)[4*N]),C,
-    )
+    A = A.at[4*N].set(0)
+    C = C.at[4*N].set(pdbc[4*N])
+    C = select(jnp.logical_and(r0,ll==0),C.at[4*N].set(krij(4,4,zm.d1)[4*N]),C)
 
     # local outer Dirichlet BC on interior potential
-    A = A.at[:,5*N-1].set(0)
-    C = C.at[:,5*N-1].set(pdbc[5*N-1])
+    A = A.at[5*N-1].set(0)
+    C = C.at[5*N-1].set(pdbc[5*N-1])
 
     if (mus is not None) or (mub is not None):
-        zTbB =-2.j*krij(0,0,mus[:,None]*zm.d1)[None,:,:] * ul[:,None,None] \
-              -1.j*krij(0,3,muc[:,None]*zm.d0)[None,:,:] * ul[:,None,None]
-
-        sTbB =-1.j*(
-            krij(1,0,rinv[:,None]*zm.d0) \
-            + krij(1,1,zm.d1 - rinv[:,None]*zm.d0)
-        )[None,:,:] * ul[:,None,None]
-
-        tTbB =-1.j*krij(2,2,zm.d1 - rinv[:,None]*zm.d0)[None,:,:]*ul[:,None,None]
+        zTbB =-2.j*krij(0,0,mus[:,None]*zm.d1) - 1.j*krij(0,3,muc[:,None]*zm.d0)
+        sTbB =-1.j*(krij(1,0,rinv[:,None]*zm.d0) + krij(1,1,zm.d1 - rinv[:,None]*zm.d0))
+        tTbB =-1.j*krij(2,2,zm.d1 - rinv[:,None]*zm.d0)
 
         if shBC:
             # at r=0, supplement regularity a_l=l*b_l with a_l=0
-            A = select(r0,A.at[:,0].set(0),A)
-            B = select(r0,B.at[:,0].set(0),B)
-            C = select(r0,C.at[:,0].set(adbc[:,0]),C)
+            A = select(r0,A.at[0].set(0),A)
+            B = select(r0,B.at[0].set(0),B)
+            C = select(r0,C.at[0].set(adbc[0]),C)
 
         # at r=R, replace D=0 with DBC on total stress if P,rho!=0, or mu!=0
         # if p=rho=mu=0, replace with inviscid EoM
-        A = select(srf_stress,A.at[:,N-1].set(0),A)
-        B = select(srf_stress,B.at[:,N-1].set(zTbB[:,N-1]),B)
-        C = select(srf_stress,C.at[:,N-1].set(Ddbc[:,N-1]),C)
+        A = select(srf_stress,A.at[N-1].set(0),A)
+        B = select(srf_stress,B.at[N-1].set(zTbB[N-1]),B)
+        C = select(srf_stress,C.at[N-1].set(Ddbc[N-1]),C)
 
         # DBCs on b_n for 0<r<R, inviscid EoM at r=0, zero stress (or
         # inviscid EoM if rho=P=mu=0) at r=R
         if shBC:
-            bdbc = krij(1,1,zm.d0)[None,:,:]*ul[:,None,None]
-            A = select(r0,A,A.at[:,N].set(0))
-            B = B.at[:,N].set(0)
-            C = select(r0,C,C.at[:,N].set(bdbc[:,N]))
+            bdbc = krij(1,1,zm.d0)
+            A = select(r0,A,A.at[N].set(0))
+            B = B.at[N].set(0)
+            C = select(r0,C,C.at[N].set(bdbc[N]))
 
-            A = select(blw_srf,A.at[:,2*N-1].set(0),A)
-            B = select(blw_srf,B.at[:,2*N-1].set(0),B)
-            C = select(blw_srf,C.at[:,2*N-1].set(bdbc[:,2*N-1]),C)
+            A = select(blw_srf,A.at[2*N-1].set(0),A)
+            B = select(blw_srf,B.at[2*N-1].set(0),B)
+            C = select(blw_srf,C.at[2*N-1].set(bdbc[2*N-1]),C)
 
-            A = select(srf_stress,A.at[:,2*N-1].set(0),A)
-            B = select(srf_stress,B.at[:,2*N-1].set(sTbB[:,2*N-1]),B)
-            C = select(srf_stress,C.at[:,2*N-1].set(0),C)
+            A = select(srf_stress,A.at[2*N-1].set(0),A)
+            B = select(srf_stress,B.at[2*N-1].set(sTbB[2*N-1]),B)
+            C = select(srf_stress,C.at[2*N-1].set(0),C)
 
             # DBCs on c_n for 0<=r<R, zero stress at r=R
-            A = A.at[:,2*N].set(0)
-            B = B.at[:,2*N].set(0)
-            C = C.at[:,2*N].set(cdbc[:,2*N])
+            A = A.at[2*N].set(0)
+            B = B.at[2*N].set(0)
+            C = C.at[2*N].set(cdbc[2*N])
 
-            A = select(blw_srf,A.at[:,3*N-1].set(0),A)
-            B = select(blw_srf,B.at[:,3*N-1].set(0),B)
-            C = select(blw_srf,C.at[:,3*N-1].set(cdbc[:,3*N-1]),C)
+            A = select(blw_srf,A.at[3*N-1].set(0),A)
+            B = select(blw_srf,B.at[3*N-1].set(0),B)
+            C = select(blw_srf,C.at[3*N-1].set(cdbc[3*N-1]),C)
 
-            A = select(srf_stress,A.at[:,3*N-1].set(0),A)
-            B = select(srf_stress,B.at[:,3*N-1].set(tTbB[:,3*N-1]),B)
-            C = select(srf_stress,C.at[:,3*N-1].set(0),C)
+            A = select(srf_stress,A.at[3*N-1].set(0),A)
+            B = select(srf_stress,B.at[3*N-1].set(tTbB[3*N-1]),B)
+            C = select(srf_stress,C.at[3*N-1].set(0),C)
 
     return A,B,C,BL,BU
 
 def _qell(ll,mm):
     return jnp.sqrt((ll**2 - mm**2)/(4*ll**2 - 1.))
 
-def _coriolis_decoy(zm,Om,lm,jj,jt,r0,blw_srf,srf_rhp,srf_stress,shBC):
+def _coriolis_decoy(zm,Om,mm,ll,lt,r0,blw_srf,srf_rhp,srf_stress,shBC):
     return BL,BD,BU
 
-def _rig_sph_coriolis(zm,Om,lm,jj,jt,r0,abv_r0,blw_srf,srf_rhp,srf_stress,shBC):
-
-    ll = lm.ll[jj]
-    lt = lm.ll[jt]
-    ul = jnp.ones_like(ll)
+def _rig_sph_coriolis(zm,Om,mm,ll,lt,r0,abv_r0,blw_srf,srf_rhp,srf_stress,shBC):
 
     lp1= ll*(ll+1)
     lt1= lt*(lt+1)
 
-    ql = _qell(ll,  lm.mm)
-    qt = _qell(lt,  lm.mm)
-    ql1= _qell(ll+1,lm.mm)
-    qlt= _qell(lt,  lm.mm)
-    qt1= _qell(lt+1,lm.mm)
+    ql = _qell(ll,  mm)
+    qt = _qell(lt,  mm)
+    ql1= _qell(ll+1,mm)
+    qt1= _qell(lt+1,mm)
 
-    shift = lt[0] - ll[0]
+    shift = lt - ll
 
     # lower diagonal blocks (calls to select choose between different
     # toroidal index shifts for the c_l expansion)
     # TODO: remove redundant recalc of identical terms
     Om2d0 = 2.*Om*zm.d0
     Om2rd0= Om2d0*zm.zz[:,None]
-    Lf = krij(0,2,Om2d0 )[None,:,:] * (ql*(ll-1))[:,None,None] \
-       + krij(1,2,Om2rd0)[None,:,:] * (ql*(ll-1)*(ll+1))[:,None,None] \
-       - krij(2,0,Om2rd0)[None,:,:] * (ql*(ll+1))[:,None,None] \
-       + krij(2,1,Om2rd0)[None,:,:] * (ql*(ll-1)*(ll+1))[:,None,None]
+    Lf = krij(0,2,Om2d0 ) * (ql*(ll-1)) \
+       + krij(1,2,Om2rd0) * (ql*(ll-1)*(ll+1)) \
+       - krij(2,0,Om2rd0) * (ql*(ll+1)) \
+       + krij(2,1,Om2rd0) * (ql*(ll-1)*(ll+1))
 
-    Lp = krij(0,2,Om2d0 )[None,:,:] * (ql*(ll-1))[:,None,None] \
-       + krij(1,2,Om2rd0)[None,:,:] * (ql*(ll-1)*(ll+1))[:,None,None]
+    Lp = krij(0,2,Om2d0 ) * (ql*(ll-1)) \
+       + krij(1,2,Om2rd0) * (ql*(ll-1)*(ll+1))
 
-    Lm =-krij(2,0,Om2rd0)[None,:,:] * (qlt*(lt+1))[:,None,None] \
-       + krij(2,1,Om2rd0)[None,:,:] * (qlt*(lt-1)*(lt+1))[:,None,None]
+    Lm =-krij(2,0,Om2rd0) * (qt*(lt+1)) \
+       + krij(2,1,Om2rd0) * (qt*(lt-1)*(lt+1))
 
     LL = select(shift==0,Lf,select(shift==1,Lp,Lm))
 
-    m2Omd0 = 2.*lm.mm*Om*zm.d0
+    m2Omd0 = 2.*mm*Om*zm.d0
     m2Omrd0= m2Omd0*zm.zz[:,None]
-    DD = (
-            krij(0,1,m2Omd0) \
-            + krij(1,0,m2Omrd0) + krij(1,1,m2Omrd0) \
-            + krij(2,2,m2Omrd0)
-        )[None,:,:]*ul[:,None,None]
+    DD = (krij(0,1,m2Omd0) \
+        + krij(1,0,m2Omrd0) + krij(1,1,m2Omrd0) \
+        + krij(2,2,m2Omrd0)
+    )
 
-    Dp =-krij(0,2,Om2d0 )[None,:,:] * (ql1*(ll+2))[:,None,None] \
-       + krij(1,2,Om2rd0)[None,:,:] * (ql1*(ll+2)*ll)[:,None,None] \
-       - krij(2,0,Om2rd0)[None,:,:] * (qt*(lt+1))[:,None,None] \
-       + krij(2,1,Om2rd0)[None,:,:] * (qt*(lt-1)*(lt+1))[:,None,None]
+    Dp =-krij(0,2,Om2d0 ) * (ql1*(ll+2)) \
+       + krij(1,2,Om2rd0) * (ql1*(ll+2)*ll) \
+       - krij(2,0,Om2rd0) * (qt*(lt+1)) \
+       + krij(2,1,Om2rd0) * (qt*(lt-1)*(lt+1))
 
-    Dm = krij(0,2,Om2d0 )[None,:,:] * (ql*(ll-1))[:,None,None] \
-       + krij(1,2,Om2rd0)[None,:,:] * (ql*(ll-1)*(ll+1))[:,None,None] \
-       + krij(2,0,Om2rd0)[None,:,:] * (qt1*lt)[:,None,None] \
-       + krij(2,1,Om2rd0)[None,:,:] * (qt1*(lt+2)*lt)[:,None,None]
+    Dm = krij(0,2,Om2d0 ) * (ql*(ll-1)) \
+       + krij(1,2,Om2rd0) * (ql*(ll-1)*(ll+1)) \
+       + krij(2,0,Om2rd0) * (qt1*lt) \
+       + krij(2,1,Om2rd0) * (qt1*(lt+2)*lt)
 
     DD = select(shift==0,DD,select(shift==1,DD+Dp,DD+Dm))
 
-    Uf =-krij(0,2,Om2d0 )[None,:,:] * (ql1*(ll+2))[:,None,None] \
-       + krij(1,2,Om2rd0)[None,:,:] * (ql1*(ll+2)*ll)[:,None,None] \
-       + krij(2,0,Om2rd0)[None,:,:] * (ql1*ll)[:,None,None] \
-       + krij(2,1,Om2rd0)[None,:,:] * (ql1*(ll+2)*ll)[:,None,None]
+    Uf =-krij(0,2,Om2d0 ) * (ql1*(ll+2)) \
+       + krij(1,2,Om2rd0) * (ql1*(ll+2)*ll) \
+       + krij(2,0,Om2rd0) * (ql1*ll) \
+       + krij(2,1,Om2rd0) * (ql1*(ll+2)*ll)
 
-    Up = krij(2,0,Om2rd0)[None,:,:] * (qt1*lt)[:,None,None] \
-       + krij(2,1,Om2rd0)[None,:,:] * (qt1*(lt+2)*lt)[:,None,None]
+    Up = krij(2,0,Om2rd0) * (qt1*lt) \
+       + krij(2,1,Om2rd0) * (qt1*(lt+2)*lt)
 
-    Um =-krij(0,2,Om2d0 )[None,:,:] * (ql1*(ll+2))[:,None,None] \
-       + krij(1,2,Om2rd0)[None,:,:] * (ql1*(ll+2)*ll)[:,None,None]
+    Um =-krij(0,2,Om2d0 ) * (ql1*(ll+2)) \
+       + krij(1,2,Om2rd0) * (ql1*(ll+2)*ll)
 
     UU = select(shift==0,Uf,select(shift==1,Up,Um))
 
     # BC row-zeroing
     N = zm.Nz
     intr_or_shBC = jnp.logical_or(abv_r0,shBC)
-    LL = select(intr_or_shBC,LL.at[:,0].set(0),LL)
-    DD = select(intr_or_shBC,DD.at[:,0].set(0),DD)
-    UU = select(intr_or_shBC,UU.at[:,0].set(0),UU)
+    LL = select(intr_or_shBC,LL.at[0].set(0),LL)
+    DD = select(intr_or_shBC,DD.at[0].set(0),DD)
+    UU = select(intr_or_shBC,UU.at[0].set(0),UU)
 
     intr_or_ssts = jnp.logical_or(blw_srf,srf_stress)
-    LL = select(intr_or_ssts,LL.at[:,N-1].set(0),LL)
-    DD = select(intr_or_ssts,DD.at[:,N-1].set(0),DD)
-    UU = select(intr_or_ssts,UU.at[:,N-1].set(0),UU)
+    LL = select(intr_or_ssts,LL.at[N-1].set(0),LL)
+    DD = select(intr_or_ssts,DD.at[N-1].set(0),DD)
+    UU = select(intr_or_ssts,UU.at[N-1].set(0),UU)
 
-    LL = select(shBC,LL.at[:,N].set(0),LL)
-    DD = select(shBC,DD.at[:,N].set(0),DD)
-    UU = select(shBC,UU.at[:,N].set(0),UU)
+    LL = select(shBC,LL.at[N].set(0),LL)
+    DD = select(shBC,DD.at[N].set(0),DD)
+    UU = select(shBC,UU.at[N].set(0),UU)
 
     shBC_or_ssts = jnp.logical_or(shBC,srf_stress)
-    LL = select(shBC_or_ssts,LL.at[:,2*N-1].set(0),LL)
-    DD = select(shBC_or_ssts,DD.at[:,2*N-1].set(0),DD)
-    UU = select(shBC_or_ssts,UU.at[:,2*N-1].set(0),UU)
+    LL = select(shBC_or_ssts,LL.at[2*N-1].set(0),LL)
+    DD = select(shBC_or_ssts,DD.at[2*N-1].set(0),DD)
+    UU = select(shBC_or_ssts,UU.at[2*N-1].set(0),UU)
 
     r0_or_shBC = jnp.logical_or(r0,shBC)
-    LL = select(r0_or_shBC,LL.at[:,2*N].set(0),LL)
-    DD = select(r0_or_shBC,DD.at[:,2*N].set(0),DD)
-    UU = select(r0_or_shBC,UU.at[:,2*N].set(0),UU)
+    LL = select(r0_or_shBC,LL.at[2*N].set(0),LL)
+    DD = select(r0_or_shBC,DD.at[2*N].set(0),DD)
+    UU = select(r0_or_shBC,UU.at[2*N].set(0),UU)
 
-    LL = select(shBC_or_ssts,LL.at[:,3*N-1].set(0),LL)
-    DD = select(shBC_or_ssts,DD.at[:,3*N-1].set(0),DD)
-    UU = select(shBC_or_ssts,UU.at[:,3*N-1].set(0),UU)
+    LL = select(shBC_or_ssts,LL.at[3*N-1].set(0),LL)
+    DD = select(shBC_or_ssts,DD.at[3*N-1].set(0),DD)
+    UU = select(shBC_or_ssts,UU.at[3*N-1].set(0),UU)
 
-    return LL[1:],DD,UU[:-1]
+    return LL,DD,UU
 
 def _gen_mats(zm,imap,eqm,lm,jj,jt,rig,gm,mus,mub):
     '''
