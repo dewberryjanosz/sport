@@ -257,7 +257,7 @@ def xi_norm(cf,zm,imap,eqm,lm,jj,jt):
 def xi_vals(cf,zm,imap,lm,jj,jt):
 
     YY,dY,dYt,DY,DYt = wave_lbasis_evals(lm,jj,jt)
-    aa,bb,cc = jnp.moveaxis(cf[:,:,:,:3],3,0)
+    aa,bb,cc = jnp.moveaxis(zm.c2g(cf[:,:,:,:3],axis=-1),3,0)
 
     xit_sph = (
         jnp.einsum('ij,abjl->abil',dY,bb) \

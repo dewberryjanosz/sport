@@ -122,7 +122,7 @@ def nu_from_mu(zm,eqm,mu):
     return jnp.where(eqm.rho==0,0,mu/eqm.rho)
 
 def dmurh(zm,eqm,mu):
-    dmu = jnp.einsum('ij,...j->...i',zm.d1,mu)
+    dmu = jnp.einsum('ij,...j->...i',zm.d1,zm.g2c(mu,axis=-1))
     dmu = jnp.where(jnp.abs(dmu)<1e-11,0,dmu)
     dmurh = jnp.where(eqm.rho==0,0,dmu/eqm.rho)
     return dmurh
@@ -206,13 +206,16 @@ def _proj_total_stress(om,cf,zm,imap,eqm,lm,jj,jt,mus,muc):
         lp1 = lm.ll[jj]*(lm.ll[jj]+1)
         lt1 = lm.ll[jt]*(lm.ll[jt]+1)
 
-        proj_zzT = (eqm.Gm1*eqm.pp - 1.j*om*muc)[lm.Nm][None,:] * cf[:,3] \
+        proj_zzT = (eqm.Gm1*eqm.pp - 1.j*om*muc)[lm.Nm][None,:] * zm.c2g(cf[:,3]) \
             - 2.j*om*mus[lm.Nm][None,:]*jnp.einsum('ij,aj->ai',zm.d1,aa)
         proj_spT =-1.j*om*mus[lm.Nm][None,:]*lp1[:,None] * (
-            aa*rinv**2 + jnp.einsum('ij,aj->ai',zm.d1,bb)*rinv - bb*rinv**2
+            zm.c2g(aa)*rinv**2 \
+            + jnp.einsum('ij,aj->ai',zm.d1,bb)*rinv \
+            - zm.c2g(bb)*rinv**2
         )
         proj_trT =-1.j*om*mus[lm.Nm][None,:]*lt1[:,None] * (
-            jnp.einsum('ij,aj->ai',zm.d1,cc)*rinv - cc*rinv**2
+            jnp.einsum('ij,aj->ai',zm.d1,cc)*rinv \
+            - zm.c2g(cc)*rinv**2
         )
 
     else:
@@ -232,7 +235,7 @@ def _proj_total_stress(om,cf,zm,imap,eqm,lm,jj,jt,mus,muc):
 
 def _total_stress(om,cf,zm,imap,eqm,lm,jj,jt,mus,muc):
     cf = cf.reshape(len(jj),5,zm.Nz)
-    DD = lm.d0[:,jj] @ cf[:,3]
+    DD = lm.d0[:,jj] @ zm.c2g(cf[:,3])
     jis= _strain_con(cf[:,:3],zm,imap,lm,jj,jt)
     jig= metric_inverse(imap)
     return (eqm.Gm1*eqm.pp*DD)[None,None,...]*jig \

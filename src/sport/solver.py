@@ -661,10 +661,12 @@ def _bdry_data(cp,ch,cx,zm,xm,imap,eqm,lm,jj):
         pG1 = eqm.Gm1[:,lm.Nm,bdry]
         prh = 4*jnp.pi*eqm.rho[:,lm.Nm,bdry]
 
-        DDp = pG1[:,None,:]*cp[:,:,3,bdry]
-        dPp = zm.c2d(cp[:,:,4],axis=-1)[:,:,bdry] + prh[:,None,:]*cp[:,:,0,bdry]
+        DDp = pG1[:,None,:]*zm.c2g(cp[:,:,3])[:,:,bdry]
+        dPp = zm.c2d(cp[:,:,4])[:,:,bdry] \
+            + prh[:,None,:]*zm.c2g(cp[:,:,0])[:,:,bdry]
 
-        DDh = pG1[:,None,None,None,:]*jnp.swapaxes(ch[...,3,bdry],-2,-3)
+        DDh = pG1[:,None,None,None,:] \
+            * jnp.swapaxes(zm.c2g(ch[...,3,:])[...,bdry],-2,-3)
 
     else:
         # for oblate models, NCCs are pre-projected for use w/both cp and ch
@@ -684,14 +686,14 @@ def _bdry_data(cp,ch,cx,zm,xm,imap,eqm,lm,jj):
         # irreducible copies at all costs (TODO: offload cp,ch,cx entirely to
         # host?) Output shape: [Ns,4,Nl(res),Nl(sol #),2)
         DDh= jnp.einsum('ijkl,iabkl->iabjl',pG1,
-            jnp.swapaxes(zm.c2g(ch,axis=-1)[...,3,bdry],-2,-3),
+            jnp.swapaxes(zm.c2g(ch[...,3,:])[...,bdry],-2,-3),
         )
 
     # custom c2d operation to avoid unnecessary copies of large ch
     def body(c,i):
         dPh = jnp.einsum('ij,abcj -> abci',zm.d1[i],ch[i,:,:,:,4,:])[...,bdry]
         if imap is None:
-            dPh = dPh + prh[i,None,None,None,:]*ch[i,:,:,:,0][...,bdry]
+            dPh = dPh + prh[i,None,None,None,:]*zm.c2g(ch[i,:,:,:,0])[...,bdry]
         else:
             dPh = dPh + jnp.einsum(
                 'jkl,abkl->abjl',prh[i],zm.c2g(ch[i,:,:,:,0])[...,bdry],
@@ -710,7 +712,8 @@ def _visc_bdat(sg,cp,ch,cx,zm,xm,imap,eqm,lm,jj,jt,mus,mub):
 
     if imap is None:
         prh = 4*jnp.pi*eqm.rho[:,lm.Nm,bdry]
-        dPp = zm.c2d(cp[:,:,4],axis=-1)[:,:,bdry] + prh[:,None,:]*cp[:,:,0,bdry]
+        dPp = zm.c2d(cp[:,:,4],axis=-1)[:,:,bdry] \
+            + prh[:,None,:]*zm.c2g(cp[:,:,0])[:,:,bdry]
 
     else:
         pi4rho = 4.*jnp.pi*imap.rrz*eqm.rho \
@@ -745,7 +748,7 @@ def _visc_bdat(sg,cp,ch,cx,zm,xm,imap,eqm,lm,jj,jt,mus,mub):
 
         dPh = jnp.einsum('ij,abcj -> abci',zm.d1[i],ch[i,:,:,:,4,:])[...,bdry]
         if imap is None:
-            dPh = dPh + prh[i,None,None,None,:]*ch[i,:,:,:,0][...,bdry]
+            dPh = dPh + prh[i,None,None,None,:]*zm.c2g(ch[i,:,:,:,0])[...,bdry]
         else:
             dPh = dPh + jnp.einsum(
                 'jkl,abkl->abjl',prh[i],zm.c2g(ch[i,:,:,:,0])[...,bdry],

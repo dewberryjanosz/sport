@@ -378,7 +378,7 @@ def _sph_matsl(zm,eqm,mm,ll,lt,Om,gm,mus,mub):
 
     # b_0=0 at r==0 (zeroed out by factor of r in EoM)
     b0bc = krij(1,1,zm.d0)*select(ll==0,1.,0.)
-    C = select(r0,C.at[:,N].add(b0bc[N]),C)
+    C = select(r0,C.at[N].add(b0bc[N]),C)
 
     # c_n=0 at r=0 for inviscid
     cdbc = krij(2,2,zm.d0)
