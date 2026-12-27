@@ -66,7 +66,7 @@ def compute_dfdxn(ff,xx,xn,od=1,acc=4):
     def mapfun(x):
         i = jnp.argmin(abs(xx - x))
         i = jnp.maximum(i,dli)
-        i = jnp.minimum(i,N-dli)
+        i = jnp.minimum(i,N-dli-1)
         return _compute_wgt(xx[i+idx],x,od)[od]  @ ff[i+idx]
 
     return vmap(mapfun)(xn)

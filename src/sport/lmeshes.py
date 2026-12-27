@@ -15,6 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import jax.numpy as jnp
+import numpy as np
 from jax import jit,lax
 from jax.tree_util import register_pytree_node_class
 from .legendre import legrid,Pnm,dPnm,d2Pnm
@@ -86,7 +87,9 @@ def build_lmesh(Nm,mm,mg):
 
 def ell_indices(mm,lmin,lmax,par):
     '''
-    generates indices to pass to an lmesh for a spherical harmonic expansion
+    generates indices to pass to an lmesh for a spherical harmonic expansion.
+    Automatically corrects lmin<|mm|, or (mm,lmin,lmax) that are inconsistent
+    with provided parity
 
     Args:
         mm      azimuthal wavenumber
@@ -97,20 +100,18 @@ def ell_indices(mm,lmin,lmax,par):
         jj      indices for spheroidal harmonics in corresponding lmesh
         jt      indices for toroidal harmonics in corresponding lmesh
     '''
-    lmin = max(lmin,abs(mm))
-
-    if par==0:
-        step = 1
-    else:
-        step = 2
-        if (par==-1 and (lmin-abs(mm))%2==0) or \
-                (par==1 and (lmin-abs(mm))%2!=0):
-            lmin = lmin + 1 if lmin<=abs(mm) else lmin - 1
-        if (lmax - lmin)%2!=0:
-            lmax = lmax + 1
-
+    lmin, lmax = (int(v) for v in ell_effective(mm, lmin, lmax, par))
+    step = 1 if par==0 else 2
     jj = jnp.arange(lmin,lmax+1,step) - abs(mm)
     return jj,jj + toroidal_shift(mm,lmin,par)
+
+def ell_effective(mm,lmin,lmax,par,xp=np):
+    am   = xp.abs(mm)
+    lmin = xp.maximum(lmin, am)
+    bad  = ((par==-1) & ((lmin-am)%2==0)) | ((par==1) & ((lmin-am)%2!=0))
+    lmin = xp.where(bad, xp.where(lmin<=am, lmin+1, lmin-1), lmin)
+    lmax = xp.where((par!=0) & ((lmax-lmin)%2!=0), lmax+1, lmax)
+    return lmin, lmax
 
 def toroidal_shift(mm,lmin,par):
     # uses lax.select because this needs to be called inside jit sometimes

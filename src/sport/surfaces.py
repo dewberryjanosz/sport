@@ -42,7 +42,7 @@ def extract_surfaces(
         rm      zmesh object with Ns domains comprising Nz Chebyshev pts
         lm      lmesh object with Nt latitudinal pts
         ff      shape [Ns,Nt,Nr] array of var from which to extract contours
-        itype   index for interpolation type (0=linear, 1=AAA)
+        itype   index for interpolation type (0=linear, 1=finite diff, 2=AAA)
         rtol    relative tolerance (~resulting accuracy) for AAA approx
         ctol    tolerance for pole cleaning (excluded by default)
         itmax   maximum number of iterations for aaaProximator

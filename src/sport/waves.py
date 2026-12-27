@@ -22,15 +22,15 @@ from jax.tree_util import register_pytree_node_class,tree_map
 from jax.typing import ArrayLike
 from jax.sharding import SingleDeviceSharding
 from typing import Union
-from sport.lmeshes import build_lmesh,toroidal_shift,lmesh,wave_lbasis_evals
-from sport.zmeshes import zmesh,glbCardZmesh,glbChebZmesh,ccf_dct
-from sport.coordinates import sphMap
-from sport.equilibria import axiEqm
-from sport.array_utils import mdot
-from sport.matrices import loc_osc_sysmat
-from sport.coordinates import metric,metric_inverse
-from sport.viscous import *
-from sport.linalg import constitrid
+from .lmeshes import build_lmesh,toroidal_shift,lmesh,wave_lbasis_evals,ell_effective
+from .zmeshes import zmesh,glbCardZmesh,glbChebZmesh,ccf_dct
+from .coordinates import sphMap
+from .equilibria import axiEqm
+from .array_utils import mdot
+from .matrices import loc_osc_sysmat
+from .coordinates import metric,metric_inverse
+from .viscous import *
+from .linalg import constitrid
 
 # LaTeX snippets used for plotting
 wave_vars = {
@@ -382,14 +382,15 @@ def _wave_sift(wave,n,i):
 ############################################################################
 
 def pad_ell_indices(lm,lmn,lmx,par):
-
     # mode coefficients are stored as computed, not in the order indexed in
     # lmesh objects -> make a uniformly sized index array and then fill
     # OOB indices with zeros
-    jj = jnp.arange(lm.Nt)
-    i0 = lmn - jnp.abs(lm.mm)
-    jj = lax.select(par==0,jj[:lm.Nm],i0 + 2*jj[:lm.Nm])
-    ll = lm.ll[jj]
+    lmn,lmx = ell_effective(lm.mm, lmn, lmx, par, xp=jnp)
+    am = jnp.abs(lm.mm)
+    i0 = lmn - am 
+    step = jnp.where(par==0, 1, 2)
+    jj = i0 + step * jnp.arange(lm.Nm)
+    ll = am + jj
     jj = jnp.where(jnp.logical_and(ll>=lmn,ll<=lmx),jj,4*lm.Nm)
     return jj,jj + toroidal_shift(lm.mm,lmn,par)
 

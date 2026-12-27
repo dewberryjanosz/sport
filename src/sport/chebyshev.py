@@ -56,7 +56,7 @@ def ccf_dct(ff,axis=-1):
     N = ff.shape[axis]
     cf= cf[axslice(cf,axis,slice(0,N))]/(N-1)
     cf= cf.at[axslice(cf,axis,slice(0,1))].divide(2)
-    cf= cf.at[axslice(cf,axis,slice(-2,-1))].divide(2)
+    cf= cf.at[axslice(cf,axis,slice(-1,None))].divide(2)
     return cf
 
 def gpt_dct(cf,axis=-1):
@@ -64,7 +64,7 @@ def gpt_dct(cf,axis=-1):
     N = cf.shape[axis]
     cc= cf[axslice(cf,axis,slice(0,N))]*(N-1)
     cc= cc.at[axslice(cc,axis,slice(0,1))].multiply(2)
-    cc= cc.at[axslice(cc,axis,slice(-2,-1))].multiply(2)  
+    cc= cc.at[axslice(cc,axis,slice(-1,None))].multiply(2)  
 
     cflip = jnp.flip(cc[axslice(cc,axis,slice(1,-1))],axis=axis)
     ff = jnp.fft.ifft(jnp.concatenate((cc,cflip),axis=axis),axis=axis)
@@ -82,7 +82,7 @@ def cv_body(n,ff,nn,N,axis=-1):
     '''
     ww = jnp.cos(jnp.pi*n*nn/(N-1)).at[jnp.array([0,-1])].divide(2)
     prod = adot(ww,ff,axis=axis)
-    return select(n==0,prod/(N-1),prod*2/(N-1))
+    return select((n==0) | (n==N-1),prod/(N-1),prod*2/(N-1))
 
 def ccf_vmap(ff,axis=-1):
     '''
