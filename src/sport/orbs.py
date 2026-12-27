@@ -24,7 +24,7 @@ from scipy.interpolate import pchip_interpolate
 from . import waves,plotting as splt
 from .barotropes import baroflatten,barotransfer,barotransfer_np,baroprox,omprox
 from .zmeshes import build_chebyshev_zmesh
-from .lmeshes import build_lmesh,lmesh,ell_indices,wave_lbasis
+from .lmeshes import build_lmesh,lmesh,ell_indices,wave_lbasis,ell_effective
 from .interpolation import finterp
 from .polytropes import poly1d
 from .aaa import aaaProx
@@ -205,9 +205,16 @@ class ORB:
     ################################################## wave calculation methods
     ###########################################################################
 
-    def default_wave_par(self,foblate,Om,stol,mus,mub,verbose):
+    def default_wave_par(self,foblate,mm,lmin,lmax,par,Om,stol,mus,mub,verbose):
 
         imap = self.mapi if jnp.any(self.eqm.Om!=0) or foblate else None
+
+        if imap is not None:
+            assert lmax - lmin <=self.Nm,'lmax must be <=Nm + lmin for oblate models'
+
+        lmin,lmax = (int(v) for v in ell_effective(mm,lmin,lmax,par))
+        Nl = (lmax - lmin)//(1 if par==0 else 2) + 1
+        assert Nl <= self.Nm, f'Nl={Nl} exceeds waveSol storage (Nm={self.Nm})'
 
         if Om is None:
             if jnp.all(self.eqm.Om==0): stol = 10.
@@ -253,7 +260,7 @@ class ORB:
                 museq = mus[-1,self.Nm,-1]
                 print(f'including shear viscosity (mu_s(R_eq)={museq:.4e})')
 
-        return imap,Om,stol,mus,mub
+        return imap,lmin,lmax,Om,stol,mus,mub
 
     def compute_tides(self,
         sgf: Union[float,jax.Array],
@@ -281,16 +288,17 @@ class ORB:
             print(f'\nComputing tidal wave(s) with freq(s)')
             print(sgf,'\n')
 
-        imap,Om,_,mus,mub = self.default_wave_par(foblate,Om,None,mus,mub,verbose)
+        imap,lmin,lmax,Om,_,mus,mub = self.default_wave_par(
+            foblate,mm,lmin,lmax,par,Om,None,mus,mub,verbose,
+        )
 
         if gm is None and mub is None and mus is None \
                 and jnp.any(self.eqm.Om>=jnp.abs(sgf)/2.):
             raise ValueError('tides require input "gm","mus", or "mub" for'\
                      +'frequencies in the sub-inertial (|om|<=2*Om) regime')
 
-        if imap is not None:
-            assert lmax - lmin <=self.Nm,'lmax must be <=Nm + lmin for oblate models'
         lmm,jj,jt = wave_lbasis(self.Nm,mm,lmin,lmax,par)
+
         if ltmax is None: ltmax = ltide
         jtide = ell_indices(mm,ltide,ltmax,par)[0]
         fp = jax.jit(proj_ftide)(self.mapi,lmm,jj,jtide)
@@ -383,10 +391,10 @@ class ORB:
                  + f' frame frequencies between {itrvl[0]:.4f} and {itrvl[1]:4f}'
             print(msg)
 
-        imap,Om,stol,mus,mub = self.default_wave_par(foblate,Om,None,mus,mub,verbose)
+        imap,lmin,lmax,Om,stol,mus,mub = self.default_wave_par(
+            foblate,mm,lmin,lmax,par,Om,None,mus,mub,verbose,
+        )
 
-        if imap is not None:
-            assert lmax - lmin <=self.Nm,'lmax must be <=Nm + lmin for oblate models'
         lmm,jj,jt = wave_lbasis(self.Nm,mm,lmin,lmax,par)
 
         if ftol is None: ftol = (itrvl[1] - itrvl[0])/100
@@ -423,10 +431,10 @@ class ORB:
     ):
         if verbose: print(f'\nSearching for modes near freq={sg_srch:.4f}')
 
-        imap,Om,stol,mus,mub = self.default_wave_par(foblate,Om,stol,mus,mub,verbose)
+        imap,lmin,lmax,Om,stol,mus,mub = self.default_wave_par(
+            foblate,mm,lmin,lmax,par,Om,stol,mus,mub,verbose,
+        )
 
-        if imap is not None:
-            assert lmax - lmin <=self.Nm,'lmax must be <=Nm + lmin for oblate models'
         lmm,jj,jt = wave_lbasis(self.Nm,mm,lmin,lmax,par)
 
         tic = perf_counter()

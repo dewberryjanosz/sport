@@ -17,12 +17,10 @@
 import jax
 import jax.numpy as jnp
 from jax.random import key,uniform
-from jax.lax import scan,select,dynamic_slice_in_dim
+from jax.lax import scan,select
 from jax.tree_util import register_pytree_node_class,Partial
 from functools import partial
 from typing import Union,Callable
-from sport.schur import givens_sort
-from sport.array_utils import cast_dtype
 
 krylov_statics = ('Nk',)
 def krylov_subspace(
@@ -140,30 +138,34 @@ def rayleigh_ritz(V,H,f):
     resid = beta * jnp.abs(yy[-1])
     return ww,yy,resid
 
-def krylov_restart(V,H,f,ww,yy,res,NN,Ns,Nk,matvec):
+def krylov_restart(V,H,f,ww,yy,res,NN,Ns,Nk,matvec,itol=1e-10):
     '''
     Reduce a Krylov decomposition to Schur form, reorders and truncates
     the Krylov-Schur decomposition to include only the Ns Ritz pairs with
     the lowest residuals, and then re-extends the subspace back out to Nk.
     '''
-    # backwards Schur decomp (JAX's Schur decomposition is CPU-only, but we
-    # already have the eigenvectors from the Rayleigh-Ritz calculation)
-    Q = cast_dtype(jnp.linalg.qr(yy)[0],H)
+    if not jnp.iscomplexobj(H):
+        # complex Ritz pairs are assumed spurious for adiabatic models (which 
+        # give real H), which seems to be true unless that model is unstable
+        cplx = jnp.abs(ww.imag) > itol*jnp.abs(ww)
+        ares = jnp.where(cplx, jnp.inf, jnp.abs(res))
+        phase = yy[jnp.argmax(jnp.abs(yy),axis=0),jnp.arange(yy.shape[1])]
+        Y = (yy*(jnp.conj(phase)/jnp.abs(phase))[None,:]).real
+    else:
+        ares,Y = jnp.abs(res),yy
+
+    # form Schur decomp from eigenmodes
+    Q = jnp.linalg.qr(Y[:,jnp.argsort(ares)[:Ns]])[0]
     T = jnp.conj(Q).T @ H @ Q
 
-    # reorder w/increasing residual
-    order = jnp.argsort(jnp.abs(res))
-    Q,T,locs = givens_sort(Q,T,order)
-
-    # chop chop
-    Vw= dynamic_slice_in_dim(V @ Q,start_index=0,slice_size=Ns,axis=1)
-    Tw= dynamic_slice_in_dim(T,start_index=0,slice_size=Ns,axis=1)
-    Tw= dynamic_slice_in_dim(Tw,start_index=0,slice_size=Ns,axis=0)
+    beta = jnp.linalg.norm(f)
+    V0 = jnp.hstack((V @ Q, (f/beta)[:,None]))
+    H0 = jnp.zeros((Ns+1,Ns+1),dtype=H.dtype)
+    H0 = H0.at[:Ns,:Ns].set(T).at[Ns,:Ns].set(beta*Q[-1])
 
     # re-extend the subspace:
-    V,H,f = krylov_subspace(matvec,NN,v0=Vw,h0=Tw,Nk=Nk)
+    V,H,f = krylov_subspace(matvec,NN,v0=V0,h0=H0,Nk=Nk-1)
 
     # recompute the eigenvectors:
     ww,yy,new_res = rayleigh_ritz(V,H,f)
     return V,H,f,ww,yy,new_res
-
