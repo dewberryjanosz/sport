@@ -117,6 +117,7 @@ def audit_wave_sols(
     zm: zmesh,
     imap: sphMap,
     eqm: axiEqm,
+    par: jnp.ndarray,
     lmm: lmesh,
     jj: jnp.ndarray,
     jt: jnp.ndarray,
@@ -131,13 +132,13 @@ def audit_wave_sols(
     ftol: float=1e-8,
 ):
     pad = (cf.ndim==4)
-    cfp,sgp = [
-        jnp.array(a)[None,...] if pad else jnp.array(a) for a in [cf,sg]
+    cfp,sgp,parp = [
+        jnp.array(a)[None,...] if pad else jnp.array(a) for a in [cf,sg,par]
     ]
 
     # are they converged numerical solutions? (mainly a concern for
     # iterative eigenmode solutions)
-    resid_err = residual_err(sgp,cf,zm,imap,eqm,lmm,jj,jt,Om,gm,mus,mub)
+    resid_err = residual_err(sgp,cfp,zm,imap,eqm,lmm,jj,jt,Om,gm,mus,mub)
 
     # are they resolved in terms of spherical harmonics, and how large are
     # are the amplitudes of grid-scale oscillations in zeta?
@@ -146,8 +147,13 @@ def audit_wave_sols(
     # are they duplicates of already computed solutions?
     if wave.sg.size!=0:
         sg = jax.device_put(wave.sg,device=dev_shard)
+        mm = jax.device_put(wave.mm,device=dev_shard)
+        par= jax.device_put(wave.par,device=dev_shard)
         nearest = jnp.argmin(jnp.abs(sgp[:,None] - sg[None,:]),axis=1)
         freq_dif = jnp.abs(sgp - sg[nearest])
+        mm_dif = jnp.abs(lmm.mm - mm[nearest])
+        par_dif = jnp.abs(parp - par[nearest])
+        freq_dif = jnp.where(jnp.logical_and(mm_dif==0,par_dif==0),freq_dif,1.)
     else:
         freq_dif = jnp.ones_like(sgp)
 
@@ -225,7 +231,7 @@ def _one_resid(sg,cf,zm,imap,eqm,lm,jj,jt,Om,gm,mus,mub):
 
     # local BCs excluded (they disagree w/global interface conditions)
     err = err.reshape((zm.Ns,jj.size,5,zm.Nz))[...,1:-1].flatten()
-    return jnp.linalg.norm(err)
+    return jnp.linalg.norm(err) / jnp.linalg.norm(cf)
 
 ############################################################################
 ################################ functions for adding solutions to a waveSol

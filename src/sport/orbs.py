@@ -292,9 +292,11 @@ class ORB:
             foblate,mm,lmin,lmax,par,Om,None,mus,mub,verbose,
         )
 
-        if gm is None and mub is None and mus is None \
-                and jnp.any(self.eqm.Om>=jnp.abs(sgf)/2.):
-            raise ValueError('tides require input "gm","mus", or "mub" for'\
+        sub_inertial = np.any(
+            [jnp.any(self.eqm.Om>=jnp.abs(s)/2.) for s in jnp.atleast_1d(sgf)]
+        )
+        if gm is None and mub is None and mus is None and sub_inertial:
+            raise ValueError('tides require input "gm","mus", or "mub" for '\
                      +'frequencies in the sub-inertial (|om|<=2*Om) regime')
 
         lmm,jj,jt = wave_lbasis(self.Nm,mm,lmin,lmax,par)
@@ -466,8 +468,8 @@ class ORB:
         # resolvedness check, w/first cut based on residual from krylov
         if verbose: print('\nauditing candidate solutions')
         to_add,rer,ses,oer,fdf = jax.jit(waves.audit_wave_sols)(
-            wave=self.mode,cf=cfg,sg=sg,zm=self.zmi,
-            imap=imap,eqm=self.eqm,lmm=lmm,jj=jj,jt=jt,
+            wave=self.mode,cf=cfg,sg=sg,zm=self.zmi,imap=imap,eqm=self.eqm,
+            par=par*jnp.ones(sg.size,dtype=jnp.int64),lmm=lmm,jj=jj,jt=jt,
             Om=Om,gm=gm,mub=mub,mus=mus,incl_mask=(res < rtol),
             wtol=wtol,stol=stol,ftol=ftol,otol=otol,
         )

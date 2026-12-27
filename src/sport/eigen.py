@@ -391,7 +391,8 @@ def iter_map(itrvl,efunc,lm=np.array([]),depth=0,min_depth=2,max_depth=10,verbos
             if verbose:
                 print(f'diving (N_new={Nn},N_old={No},depth={depth},conv={conv})')
             lm_new = iter_map(itrvl=Ci,efunc=efunc,lm=lm_new,
-                depth=depth+1,max_depth=max_depth,verbose=verbose,
+                depth=depth+1,min_depth=min_depth,max_depth=max_depth,
+                verbose=verbose,
             )
         lm = np.r_[lm[(lm.real < Ci[0])], lm_new, lm[(lm.real >= Ci[1])]]
     lm = lm[(lm.real>=itrvl[0]) * (lm.real <= itrvl[1])]

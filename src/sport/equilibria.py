@@ -86,7 +86,7 @@ def build_axiEqm(imap,Om,rho,pp,HH,Gm1,gm,cA2,ggz,ggt,drh,drt,AAz,AAt,dOz,dOt):
 
     # stratification cleaning
     AAz = jnp.where(jnp.abs(AAz)<1e-14,0,AAz)
-    AAt = jnp.where(jnp.abs(AAz)<1e-14,0,AAt)
+    AAt = jnp.where(jnp.abs(AAt)<1e-14,0,AAt)
 
     # enforced equatorial antisymmetry
     ggt = ggt.at[:,imap.Nm].set(0).at[:,:imap.Nm].set(
