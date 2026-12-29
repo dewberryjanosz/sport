@@ -4,8 +4,8 @@
 SPORT is an open-source, GPU-accelerated package for computing the free oscillation modes and externally driven waves of rapidly rotating, centrifugally flattened planets and stars.
 
 - **Status:** Active Development
-- **Latest Version:** `v0.1.1`
-- **License:** GPL-3.0  
+- **Latest Version:** `v0.1.2`
+- **License:** GPL-3.0
 
 ## Installation
 SPORT is pip installable:
@@ -22,7 +22,9 @@ To enable GPU acceleration, pre-install JAX for your accelerator of choice (e.g.
 
 ## Getting Started
 
-The SPORT module primarily consists of a set of functions and data classes (all registered as `pytrees` in JAX) that hold arrays describing rotating equilibria and wave solution data. For user convenience, SPORT also includes an interface `ORB` (Oscillating and Rotating Body) class (also registered as a pytree). `ORB` instances can be built in a few ways: (1) by specifying polytropic index and rotation profile, (2) by providing background profiles for a 1D non-rotating model (for which SPORT will calculate rotational flattening assuming that the barotropic relationship between pressure and density is conserved), or (3) providing a 2D pre-flattened model. Note that for options (2) and (3), SPORT doesn't currently check how well your input model satisfies hydrostatic equilibrium. Errors in an input model will propagate through a flattening and wave calculation.
+The SPORT module primarily consists of a set of functions and data classes (all registered as `pytrees` in JAX) that hold arrays describing rotating equilibria and wave solution data. For user convenience, SPORT also includes an interface `ORB` (Oscillating and Rotating Body) class (also registered as a pytree) that can be used to perform mode and tidal wave calculations. 
+
+`ORB` instances can be built in a few ways: (1) by specifying polytropic index and rotation profile, (2) by providing background profiles for a 1D non-rotating model (for which SPORT will calculate rotational flattening assuming that the barotropic relationship between pressure and density is conserved), or (3) providing a 2D pre-flattened model. Note that for options (2) and (3), SPORT doesn't currently check how well your input model satisfies hydrostatic equilibrium. Errors in an input model will propagate through a flattening and wave calculation.
 
 The following initializes an n=1.5, isentropic polytropic ORB rotating at 60% of its dynamical frequency, and plots profiles of its 2D flattened background state:
 
@@ -81,7 +83,7 @@ The `examples` directory includes scripts that demonstrate intended use patterns
 
 ## Citation
 
-The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please cite this repository and/or the [arXiv pre-print](https://arxiv.org/abs/2612.27218).
+The release paper for SPORT has been submitted to the American Astronomical Society Journals. If you use SPORT for your work in the meantime, please cite this repository ([Zenodo](https://zenodo.org/records/25312173) DOI: 10.5281/zenodo.25312173) and/or the [arXiv pre-print](https://arxiv.org/abs/2612.27218).
 
 ## Contact
 
