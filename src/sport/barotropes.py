@@ -222,7 +222,7 @@ def eqm_from_H(H,Hz,Ht,Hzt,bp,G,M,nsrf,zz):
     return rho,pp,Gm1,cA2,gm,ggz,ggt,drh,drt,AAz,AAt
 
 # @jit(static_argnames=("itmax",))
-def baroprox(rm,rh1,pp1,Gm1,gm1,Nsi,rtol=1e-13,ctol=1e-13,itmax=20):
+def baroprox(rm,rh1,pp1,Gm1,gm1,Nsi,rtol=1e-11,itmax=20):
 
     ph0 = compute_sphi(rho=rh1,rm=rm)
 
@@ -240,9 +240,11 @@ def baroprox(rm,rh1,pp1,Gm1,gm1,Nsi,rtol=1e-13,ctol=1e-13,itmax=20):
         (prof[:,:Nsi,1:-1].reshape((4,Nsi*(rm.Nz-2))),prof[:,Nsi-1,-1:]),axis=1,
     )
     zzb = jnp.r_[HH0[:Nsi,1:-1].flatten(),HH0[Nsi-1,-1]]
+
+    # ctol is only required for cleaning up poles, which aren't used here
     ha = build_batch_aaa(
         ffb=ffb,zzb=zzb,batch_axes=(0,None),
-        rtol=rtol,ctol=ctol,itmax=itmax,
+        rtol=rtol,ctol=0,itmax=itmax,
     )
     return maprox(
         ha.zz,ha.ff,ha.zj,ha.wj,ha.fj,ha.dfj,
@@ -253,7 +255,7 @@ def baroprox(rm,rh1,pp1,Gm1,gm1,Nsi,rtol=1e-13,ctol=1e-13,itmax=20):
     )
 
 # @jit(static_argnames=("itmax",))
-def omprox(rm,Om1d,itmax=10):
+def omprox(rm,Om1d,rtol=1e-11,itmax=10):
 
     II,r2o = cond(
         jnp.amax(jnp.abs(Om1d-Om1d[0,0]))<1e-13,
@@ -261,7 +263,7 @@ def omprox(rm,Om1d,itmax=10):
         partial(_diff_II,itmax=itmax),
         rm,Om1d,
     )
-    r2i = build_aaa(ff=II[:,1:-1],zz=rm.zz[:,1:-1],itmax=itmax)
+    r2i = build_aaa(ff=II[:,1:-1],zz=rm.zz[:,1:-1],rtol=rtol,ctol=0,itmax=itmax)
     return maprox(
         zz = r2o.zz,
         ff = jnp.array([r2o.ff, r2i.ff]),

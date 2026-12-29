@@ -14,7 +14,7 @@ pip install sport
 ```
 Alternatively, clone and install locally for more recent updates:
 ```
-git clone git@github.com:dewberryjanosz/sport
+git clone git@github.com:dewberryjanosz/sport.git
 cd sport
 pip install .
 ```

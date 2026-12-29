@@ -31,7 +31,9 @@ def diff_model(n,Oc,A,Ns,Nz,Nm,Gm1=Gm1):
     # Omega and Phi_rot approximators
     Om_aaa = sport.aaa.build_aaa(ff=Omfun(zz,Oc,A),zz=zz,itmax=10)
 
-    orb,_ = sport.polytropic_orb(Ns=Ns,Nz=Nz,Nm=Nm,poly_n=n,G10=Gm1,Om=Om_aaa)
+    orb,_ = sport.polytropic_orb(
+        Ns=Ns,Nz=Nz,Nm=Nm,poly_n=n,G10=Gm1,Om=Om_aaa,
+    )
 
     # total kinetic energy, internal energy, and gravitational energy
     TT = orb.total_ke()

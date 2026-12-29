@@ -9,7 +9,7 @@ from sport.plotting import context
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from matplotlib.colorbar import ColorbarBase
 
-Ns,Nz,Nm = 10,16,100
+Ns,Nz,Nm = 40,16,100
 Nn,No = 9,10
 cmap = 'viridis'
 

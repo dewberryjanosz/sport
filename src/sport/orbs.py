@@ -767,14 +767,15 @@ def check_orb(orb,err,**kwargs):
     if orb.bprx is not None:
         if jnp.any(orb.bprx.wj[:,-1]!=0):
             raise ValueError(
-                'baroprox weights did not converge (increase bprx_itmax' \
-                'or decrease bprx_rtol and bprx_ctol',
+                'baroprox weights did not converge (increase bprx_itmax ' \
+               +'or decrease bprx_rtol)',
             )
 
     if orb.oprx is not None:
         if jnp.any(orb.oprx.wj[:,-1]!=0):
             raise ValueError(
-                'omprox weights did not converge (increase oprx_itmax)'
+                'omprox weights did not converge (increase oprx_itmax ' \
+               +'or decrease oprx_rtol)',
             )
 
 #############################################################################
@@ -842,8 +843,8 @@ def barotropic_orb(
     zbasis: str='cardinal',
     bprx_itmax: int=10,
     bprx_rtol: float=1e-10,
-    bprx_ctol: float=1e-10,
     oprx_itmax: int=10,
+    oprx_rtol: float=1e-10,
     **kwargs,
 ) -> ORB:
 
@@ -864,10 +865,8 @@ def barotropic_orb(
         abs(Om0-Om0[0,0])<1e-13,Om0[0,0] * jnp.ones_like(rm.zz),Om0,
     )
 
-    bprx = baroprox(
-        rm,rh0,pp0,G10,gm0,Ns,rtol=bprx_rtol,ctol=bprx_ctol,itmax=bprx_itmax,
-    )
-    oprx = omprox(rm,Om0,itmax=oprx_itmax)
+    bprx = baroprox(rm,rh0,pp0,G10,gm0,Ns,rtol=bprx_rtol,itmax=bprx_itmax)
+    oprx = omprox(rm,Om0,rtol=oprx_rtol,itmax=oprx_itmax)
 
     lm0 = build_lmesh(Nm=Nm,mm=0,mg=0)
     if lidx is None: lidx = jnp.arange(0,Nm,2)

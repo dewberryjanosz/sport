@@ -9,8 +9,9 @@ def mem_status():
     devices = jax.local_devices()
     for dev in devices:
         stat = dev.memory_stats()
-        print('memory status for',dev,':')
-        print(stat['bytes_in_use']/Gb,'/',stat['bytes_limit']/Gb,'Gb in use')
+        if stat is not None:
+            print('memory status for',dev,':')
+            print(stat['bytes_in_use']/Gb,'/',stat['bytes_limit']/Gb,'Gb in use')
 
 @jax.jit
 def visc_dissipation(idx,om,orb,lm,jj,jt,mus):
