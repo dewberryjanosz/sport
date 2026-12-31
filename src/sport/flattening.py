@@ -20,7 +20,7 @@ from jax.lax import cond,select,scan
 from functools import partial
 from sport.poisson import compute_axiphi_spherical,build_factor_lap_sequence
 from sport.array_utils import mdot,meshg
-from sport.interpolation import linterp,vmaaa_laterp
+from sport.interpolation import linterp
 
 #@jit(static_argnames=("itmax",))
 def compute_flattening_spherical(

@@ -18,9 +18,8 @@ import jax.numpy as jnp
 from jax import jit,vmap
 from jax.lax import switch,select
 from functools import partial
-from .interpolation import latiterp
-from .aaa import build_batch_aaa,aaa_eval
-from .legendre import Pnm
+from sport.interpolation import latiterp,latiterp_lag
+from sport.legendre import Pnm
 
 # @jit(static_argnames=('itmax',))
 def extract_surfaces(

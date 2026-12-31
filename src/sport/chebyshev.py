@@ -22,7 +22,7 @@ from jax.scipy.linalg import toeplitz,hankel
 from .array_utils import axslice,adot
 
 #############################################################################
-# Gauss-Lobatto grid-points and Clenshaw-Curtis weights
+# Gauss-Lobatto grid-points, quadrature, and Lagrange interpolation weights
 #############################################################################
 
 def glb_grid(N):

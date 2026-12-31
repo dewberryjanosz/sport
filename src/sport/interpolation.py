@@ -18,9 +18,11 @@ import jax.numpy as jnp
 from jax import jit,vmap
 from jax.lax import switch,select
 from jax.tree_util import register_pytree_node_class
+from jax.random import permutation,key
 from functools import partial
-from .aaa import build_aaa,aaa_eval,build_batch_aaa,aaa_wghts_np,aaa_eval_np
+from .aaa import build_aaa,build_batch_aaa,aaa_wghts_np
 from .fdiff import compute_dfdxn
+from .barycentric import bareval
 
 ############################################################################
 ########################################################### 1D interpolators
@@ -72,11 +74,29 @@ def aaaterp_np(z0,f0,zn,rtol=1e-8,ctol=0,itmax=100,**kwargs):
     to the very small matrices generated in the early iterations)
     '''
     _,_,zj,wj,fj,*_ = aaa_wghts_np(ff=f0,zz=z0,rtol=rtol,ctol=ctol,itmax=itmax)
-    return aaa_eval_np(zj,wj,fj,zn)
+    return bareval(zj,fj,zn,wj=wj)
+
+def blagterp(z0,f0,zn,wj=None,dxi=None,dx0=None,seed=10):
+    '''
+    uses barycentric Lagrange interpolation [1] to map function grid-point evals
+    f0 on z0 to evaluations on zn. Falls back to linear extrapolation outside
+    domain of z0
+
+    [1] Jean-Paul Berrut & Lloyd N. Trefethen. "Barycentric Lagrange Interpolation."
+    SIAM Review, 2004, 46, 501 (DOI: 10.1137/S0036144502417715)
+    '''
+    zz,ff,zzn = z0.flatten(),f0.flatten(),zn.flatten()
+    ft = bareval(zz,ff,zn,wj,dxi,dx0,seed)
+    idx= jnp.argsort(zz)
+    out= jnp.logical_or(zzn>zz[idx][-1],zzn<zz[idx][0])
+    return select(out,linterp(zz,ff,zzn),ft).reshape(zn.shape)
 
 ############################################################################
 ########################################################### 2D interpolators
 ############################################################################
+
+def latiterp_lag(rsrc,fsrc,rdst,iax=(None,1,1),oax=1):
+    return vmap(bareval,in_axes=iax,out_axes=oax)(rsrc,fsrc,rdst)
 
 #@jit(static_argnames=('itmax','in_axes','out_axes'))
 def latiterp(
@@ -109,27 +129,10 @@ def _fin2d(in_axes,out_axes,ri,fi,ro):
     return vmap(finterp,in_axes=in_axes,out_axes=out_axes)(ri,fi,ro)
 
 def _aaa2d(in_axes,out_axes,rtol,ctol,itmax,ri,fi,ro):
-
     ax0,ax1,ax2 = in_axes
     aab = build_batch_aaa(
         fi,ri,batch_axes=(ax1,ax0),rtol=rtol,ctol=ctol,itmax=itmax,
     )
-
-    if ax2 is None:
-        return vmap(
-            aaa_eval,in_axes=(0,0,0,ax2,0),out_axes=out_axes,
-        )(aab.zj,aab.wj,aab.fj,ro,aab.jdx)
-    else:
-        return aab.batch_eval(ro,axis=ax2,out_axis=out_axes)
-
-def vmaaa_laterp(aaa,zn):
-    Ns,Nt,Nz = zn.shape
-    return jnp.swapaxes(
-        vmap(aaa.eval,in_axes=1)(zn).reshape((Nt,Ns,Nz)),0,1,
-    )
-
-def vmaaa_ladiff(aaa,zn):
-    Ns,Nt,Nz = zn.shape
-    return jnp.swapaxes(
-        vmap(aaa.diff,in_axes=1)(zn).reshape((Nt,Ns,Nz)),0,1,
+    return vmap(bareval,in_axes=(0,0,ax2,0),out_axes=out_axes)(
+        aab.zj,aab.fj,ro,aab.wj,
     )

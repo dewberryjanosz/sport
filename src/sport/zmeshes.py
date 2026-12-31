@@ -20,6 +20,7 @@ from jax.lax import select
 from jax.tree_util import register_pytree_node_class
 from .chebyshev import *
 from .array_utils import mdot,meshg
+from .barycentric import bareval
 
 def linear_map(xx,xw,zll):
     '''
@@ -109,6 +110,15 @@ class zmesh:
         maps grid-point evals in 1D array to coeff multiplication mat
         '''
         pass
+
+    @jit
+    def blterp(self,ff,zn,wj=None,dzi=None,dz0=None):
+        '''
+        uses barycentric Lagrange interpolation to map function zmesh evals
+        of a function (ff of shape [Ns,Nz]) to evaluations on an arbitrary set  
+        of points zn within the zmesh domain
+        '''
+        return bareval(self.zz,ff,zn,wj,dzi,dz0)
 
 def build_zmesh(
     Nz: 'int',

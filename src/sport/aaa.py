@@ -54,6 +54,7 @@ from jax.random import PRNGKey,normal
 from jax.scipy.linalg import solve_triangular
 from functools import partial
 from scipy.linalg import eigvals as eigvals_scipy,null_space
+from .barycentric import bareval,barediff
 
 @register_pytree_node_class
 class aaaProx:
@@ -90,20 +91,13 @@ class aaaProx:
         return cls(*children, **aux_data)
 
     def eval(self,zn):
-        return aaa_eval(self.zj,self.wj,self.fj,zn,self.jdx)
+        # ensure padding pts don't match any pts in zn
+        xx = jnp.where(self.jdx,self.zj,2*jnp.amax(zn))
+        return bareval(xx,self.fj,zn,wj=self.wj)
 
     def diff(self,zn):
-        return aaa_diff(self.zj,self.wj,self.fj,self.dfj,zn,self.jdx)
-
-    def batch_eval(self,zn,axis,out_axis=0):
-        return vmap(aaa_eval,in_axes=(0,0,0,axis,0),out_axes=out_axis)(
-            self.zj,self.wj,self.fj,zn,self.jdx,
-        )
-
-    def batch_diff(self,zn,axis,out_axis=0):
-        return vmap(aaa_diff,in_axes=(0,0,0,0,axis,0),out_axes=out_axis)(
-            self.zj,self.wj,self.fj,self.dfj,zn,self.jdx
-        )
+        xx = jnp.where(self.jdx,self.zj,2*jnp.amax(zn))
+        return barediff(xx,self.fj,zn,wj=self.wj)
 
 class maprox(aaaProx):
     '''
@@ -126,82 +120,20 @@ class maprox(aaaProx):
         return (children,aux_data)
 
     def z2v(self,z,var):
-        axv = self.vax[var]
-        return aaa_eval(
-            zj = self.zj[axv],
-            wj = self.wj[axv],
-            fj = self.fj[axv],
-            jdx= self.jdx[axv],
-            zn = z,
-        ).reshape(z.shape)
+        axv= self.vax[var]
+        xx = jnp.where(self.jdx[axv],self.zj[axv],2*jnp.amax(z))
+        return bareval(xx,self.fj[axv],z,self.wj[axv])
 
     def z2dv(self,z,var):
-        axv = self.vax[var]
-        return aaa_diff(
-            zj = self.zj[axv],
-            wj = self.wj[axv],
-            fj = self.fj[axv],
-            dfj= self.dfj[axv],
-            jdx= self.jdx[axv],
-            zn = z,
-        ).reshape(z.shape)
+        axv= self.vax[var]
+        xx = jnp.where(self.jdx[axv],self.zj[axv],2*jnp.amax(z))
+        return barediff(xx,self.fj[axv],z,self.wj[axv])
 
     def z2v_lat(self,z,var,axl):
         return vmap(self.z2v,in_axes=(axl,None),out_axes=axl)(z,var)
 
     def z2dv_lat(self,z,var,axl):
         return vmap(self.z2dv,in_axes=(axl,None),out_axes=axl)(z,var)
-
-def aaa_eval(zj,wj,fj,zn,jdx):
-
-    znf= zn.flatten()
-    dz = znf[:,None] - zj[None,:]
-    CC = jnp.where(dz==0,0,1./dz) # overlaps corrected below
-    nn = CC @ (wj * fj)
-    dd = CC @ wj
-    rr = nn/dd
-
-    # oob dropping to the rescue
-    bi,ai = jnp.where(
-        (dz * jnp.where(jdx,1.,jnp.nan)[None,:])==0,
-        size=dz.size,fill_value=2*dz.size,
-    )
-    return rr.at[bi].set(fj[ai]).reshape(zn.shape)
-
-def aaa_eval_np(zj,wj,fj,zn):
-
-    znf = zn.flatten()
-    ai,bi = np.intersect1d(zj,znf,return_indices=True)[-2:]
-    ci = np.delete(np.arange(znf.size),bi)
-
-    dz = (znf[ci][:,None] - zj[None,:])
-    warnings.simplefilter('ignore')
-    CC = np.where(dz==0,0,1./dz)
-    warnings.simplefilter('default')
-    nn = CC @ (wj * fj)
-    dd = CC @ wj
-
-    rr = np.zeros_like(znf)
-    rr[ci] = nn/dd
-    rr[bi] = fj[ai]
-
-    return rr.reshape(zn.shape)
-
-def aaa_diff(zj,wj,fj,dfj,zn,jdx):
-
-    znf= zn.flatten()
-    dz = znf[:,None] - zj[None,:] 
-    CC = jnp.where(dz==0,0,1./dz)
-    nn = CC @ (wj * fj)
-    dd = CC @ wj
-    rr = nn/dd
-    rp =((rr[:,None] - fj[None,:])*CC**2) @ wj / dd
-
-    bi,ai = jnp.where(
-        (dz * jnp.where(jdx,1.,jnp.nan)[None,:])==0,
-        size=dz.size,fill_value=2*dz.size,
-    )
-    return rp.at[bi].set(dfj[ai]).reshape(zn.shape)
 
 ############################################################################
 # native JAX functions for building aaa pytrees

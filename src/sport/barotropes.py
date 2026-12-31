@@ -35,6 +35,7 @@ from sport.aaa import maprox,build_batch_aaa,build_aaa,aaaProx
 from sport.aaa import build_aaa_np,aaa_wghts_np,batch_aaa_np
 from sport.fdiff import compute_dfdx
 from sport.func_utils import fundict
+from sport.barycentric import bareval
 
 ############################################################################
 # functions for barotropic model init from smooth 1D profile
@@ -462,7 +463,7 @@ def transfer_rlat(
     thalf = jnp.arccos(lm0.mu[lm0.Nm:])
 
     raaa = batch_aaa_np(ffb=rr0,zzb=th0)
-    rrn = jit(raaa.batch_eval)(thalf,axis=None)
+    rrn = jit(vmap(bareval,in_axes=(0,0,None,0)))(raaa.zj,raaa.fj,thalf,raaa.wj)
     rrn = jnp.concatenate(( rrn[:,1:][:,::-1],rrn),axis=1)
     return lm0,rrn
 
